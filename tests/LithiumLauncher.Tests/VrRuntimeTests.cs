@@ -1,0 +1,102 @@
+using System.Text.Json;
+using LithiumLauncher.Core.Platform;
+using LithiumLauncher.Tests.Support;
+
+namespace LithiumLauncher.Tests;
+
+public sealed class VrRuntimeTests : IDisposable
+{
+    private readonly TestWorkspace _workspace = new();
+    private readonly StubRegistry _registry = new();
+
+    [Fact]
+    public void NothingIsFoundOnAPlainPc()
+    {
+        Assert.Empty(Detector.Find());
+        Assert.False(Detector.IsInstalled());
+    }
+
+    [Fact]
+    public void NoOpinionWithoutARegistry()
+    {
+        _registry.IsAvailable = false;
+
+        Assert.Null(Detector.IsInstalled());
+    }
+
+    [Theory]
+    [InlineData(@"HKEY_CURRENT_USER\SOFTWARE\Khronos\OpenXR\1")]
+    [InlineData(@"HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\OpenXR\1")]
+    public void ActiveOpenXrRuntimeCounts(string key)
+    {
+        _registry.Set(key, "ActiveRuntime", _workspace.Write("runtime/openxr.json", "{}"));
+
+        Assert.Equal([VrRuntime.OpenXr], Detector.Find());
+        Assert.True(Detector.IsInstalled());
+    }
+
+    [Fact]
+    public void LeftoverOpenXrEntryDoesNotCount()
+    {
+        _registry.Set(@"HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\OpenXR\1", "ActiveRuntime", Path.Combine(_workspace.Root, "removed.json"));
+
+        Assert.False(Detector.IsInstalled());
+    }
+
+    [Fact]
+    public void SteamVrIsFoundThroughItsPathFile()
+    {
+        _workspace.Write("vr/bin/win64/vrserver.exe", "x");
+        _workspace.Write("local/openvr/openvrpaths.vrpath", JsonSerializer.Serialize(new { runtime = new[] { Path.Combine(_workspace.Root, "vr") } }));
+
+        Assert.Equal([VrRuntime.SteamVr], Detector.Find());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"runtime":"text"}""")]
+    [InlineData("""{"runtime":[1,null,""]}""")]
+    public void DamagedSteamVrPathFileIsIgnored(string content)
+    {
+        _workspace.Write("local/openvr/openvrpaths.vrpath", content);
+
+        Assert.False(Detector.IsInstalled());
+    }
+
+    [Fact]
+    public void SteamVrIsFoundInTheSteamLibrary()
+    {
+        _workspace.Write("steam/steamapps/common/SteamVR/bin/win64/vrserver.exe", "x");
+        _registry.Set(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", Path.Combine(_workspace.Root, "steam"));
+
+        Assert.Equal([VrRuntime.SteamVr], Detector.Find());
+    }
+
+    [Theory]
+    [InlineData("programs/Oculus")]
+    [InlineData("programs/Meta Horizon")]
+    public void MetaSoftwareIsFoundInItsUsualFolder(string folder)
+    {
+        _workspace.Write($"{folder}/Support/oculus-runtime/OVRServer_x64.exe", "x");
+
+        Assert.Equal([VrRuntime.MetaQuestLink], Detector.Find());
+    }
+
+    [Fact]
+    public void MetaSoftwareIsFoundThroughTheRegistry()
+    {
+        _workspace.Write("elsewhere/Support/oculus-runtime/OVRServer_x64.exe", "x");
+        _registry.Set(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Oculus VR, LLC\Oculus", "Base", Path.Combine(_workspace.Root, "elsewhere"));
+
+        Assert.Equal([VrRuntime.MetaQuestLink], Detector.Find());
+    }
+
+    public void Dispose() => _workspace.Dispose();
+
+    private VrRuntimeDetector Detector => new(_registry, new VrFolders(
+        Path.Combine(_workspace.Root, "local"),
+        Path.Combine(_workspace.Root, "programs"),
+        Path.Combine(_workspace.Root, "programs-x86")));
+}

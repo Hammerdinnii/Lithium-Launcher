@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using LithiumLauncher.Core.Components;
@@ -8,8 +9,10 @@ using LithiumLauncher.Core.Redirector;
 
 namespace LithiumLauncher.Core.Launch;
 
-public sealed class GameLauncher(ComponentManifest manifest, SetupInspector inspector, ILauncherLog log)
+public sealed class GameLauncher(ComponentManifest manifest, SetupInspector inspector, ILauncherLog log, IGameStarter? starter = null)
 {
+    private readonly IGameStarter _starter = starter ?? new SystemGameStarter();
+
     public async Task SyncSettingsAsync(LauncherConfig config, CancellationToken cancellationToken = default)
     {
         var path = Path.Combine(config.InstallDirectory, manifest.Redirector.ConfigFile!);
@@ -22,7 +25,7 @@ public sealed class GameLauncher(ComponentManifest manifest, SetupInspector insp
         }
     }
 
-    public async Task<Process> StartAsync(LauncherConfig config, CancellationToken cancellationToken = default)
+    public async Task<GameSession> StartAsync(LauncherConfig config, CancellationToken cancellationToken = default)
     {
         await SyncSettingsAsync(config, cancellationToken).ConfigureAwait(false);
         var report = await inspector.InspectAsync(config, cancellationToken).ConfigureAwait(false);
@@ -33,7 +36,17 @@ public sealed class GameLauncher(ComponentManifest manifest, SetupInspector insp
 
         var start = BuildStartInfo(config, report.Install.ExecutablePath!);
         log.Info($"launch: starting in {config.LaunchMode} mode");
-        return Process.Start(start) ?? throw new LauncherException("The game could not be started.");
+        var logs = GameLogs.Begin(config.InstallDirectory);
+        try
+        {
+            return new GameSession(_starter.Start(start), config.InstallDirectory, config.LaunchMode, logs);
+        }
+        catch (Win32Exception exception)
+        {
+            throw new LauncherException(
+                FileProblem.IsBlockedStart(exception.NativeErrorCode) ? FileProblem.Blocked : "The game could not be started. Repair the game files and try again.",
+                exception);
+        }
     }
 
     internal ProcessStartInfo BuildStartInfo(LauncherConfig config, string executablePath)

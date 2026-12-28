@@ -7,6 +7,7 @@
 | 3. Cloud build, checksums, attestations, README | Done |
 | 4. Zero-configuration play | Done |
 | 5. Checks before installing and plain-English recovery | Done |
+| 6. Crash watcher and support bundle audit | Done |
 
 ## Milestone 1
 
@@ -67,3 +68,12 @@ On 28 December 2026, on Windows 11, against the live server:
 - A real Steam download and a real game launch. Both need a Windows PC and a Steam account that owns the game.
 - The Windows `.exe` on Windows. The first CI run covers this once GitHub Actions can start jobs.
 - The release workflow on GitHub. Its scripts were run here one by one.
+
+## Milestone 6
+
+- The launcher watches the running game and explains fast crashes and fatal log lines on the Play page.
+- One click repairs the game files. Another saves a support bundle.
+- Support bundles also contain the previous game log, loader crash reports, and how the last session ended.
+- Steam names, the server address, web-encoded folder names, and company names in OneDrive folders are now removed too.
+- The game itself was not started for this. Tests use a stand-in process and log lines in the format of the pinned BepInEx build.
+- 444 tests.
