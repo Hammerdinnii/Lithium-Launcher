@@ -14,8 +14,6 @@ public enum DepotPrompt
 
 public static partial class DepotDownloaderOutput
 {
-    public const string UnexplainedSignInFailure = "Steam sign-in did not succeed.";
-
     public static DepotPrompt MatchPrompt(string pending, out string? emailHint)
     {
         emailHint = null;
@@ -56,47 +54,6 @@ public static partial class DepotDownloaderOutput
     public static bool IsRejectedCode(string line) => line.Contains("auth code you have provided is incorrect", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsMobileConfirmation(string line) => line.Contains("Use the Steam Mobile App to confirm", StringComparison.OrdinalIgnoreCase);
-
-    public static string? MatchFailure(string line)
-    {
-        if (line.Contains("InvalidPassword", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Steam rejected that account name or password.";
-        }
-
-        if (line.Contains("RateLimitExceeded", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("AccountLoginDeniedThrottle", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Steam is limiting sign-in attempts. Wait about 30 minutes and try again.";
-        }
-
-        if (line.Contains("is not available from this account", StringComparison.OrdinalIgnoreCase))
-        {
-            return "This Steam account does not have Rec Room in its library, so Steam will not provide the files.";
-        }
-
-        if (line.Contains("No manifest request code was returned", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("Unable to download manifest", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Steam would not provide this older build to your account.";
-        }
-
-        if (line.Contains("Failed to authenticate with Steam", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("Unable to login to Steam3", StringComparison.OrdinalIgnoreCase)
-            || line.Contains("InitializeSteam failed", StringComparison.OrdinalIgnoreCase))
-        {
-            return UnexplainedSignInFailure;
-        }
-
-        if (line.Contains("Could not connect to Steam", StringComparison.OrdinalIgnoreCase))
-        {
-            return "Steam could not be reached.";
-        }
-
-        return line.Contains("not enough space", StringComparison.OrdinalIgnoreCase)
-            ? "There is not enough free disk space to finish the download."
-            : null;
-    }
 
     public static async Task PumpAsync(
         TextReader reader,

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using LithiumLauncher.Core.Archives;
 using LithiumLauncher.Core.Components;
@@ -36,6 +37,8 @@ public sealed class InstallPipeline(
     ComponentInspector components,
     SetupInspector inspector,
     DepotDownloaderRunner downloader,
+    InstallPreflight preflight,
+    QuarantineDetector quarantine,
     AppPaths paths,
     ILauncherLog log)
 {
@@ -78,9 +81,13 @@ public sealed class InstallPipeline(
             {
                 return Fail(context, exception.Message, exception.InnerException);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception)
             {
-                return Fail(context, "A file could not be written. Close Rec Room, check your free disk space, and try again.", exception);
+                return Fail(context, FileProblem.Describe(exception), exception);
+            }
+            catch (Exception exception)
+            {
+                return Fail(context, "Something unexpected stopped the setup. Try again. If it keeps happening, export a support bundle in Settings and ask for help on Discord.", exception);
             }
         }
 
@@ -144,6 +151,7 @@ public sealed class InstallPipeline(
                 : $"{report.ProblemCount} game files are missing or damaged. Sign in to Steam to repair them.";
         }
 
+        RequireRoom(directory, downloadsGame: true);
         await DownloadGameAsync(context, reason, validate: install.State != GameInstallState.NotInstalled).ConfigureAwait(false);
 
         install = _detector.Detect(directory);
@@ -191,7 +199,7 @@ public sealed class InstallPipeline(
             using var credentials = await context.Steam.RequestCredentialsAsync(reason, context.CancellationToken).ConfigureAwait(false)
                 ?? throw new LauncherException("Steam sign-in was cancelled.");
 
-            Directory.CreateDirectory(context.Config.InstallDirectory);
+            InstallReceipt.ClaimNewFolder(context.Config.InstallDirectory);
             context.Enter(InstallActivity.DownloadingGame, 0.03, 0.8);
             context.Report("Connecting to Steam…");
             var updates = new InlineProgress<DepotDownloadUpdate>(update =>
@@ -207,14 +215,27 @@ public sealed class InstallPipeline(
                 context.Steam,
                 updates,
                 context.CancellationToken).ConfigureAwait(false);
-            if (!result.Succeeded)
+            if (result.Problem is { } problem)
             {
-                throw new LauncherException(result.Failure ?? "The Steam download did not finish.");
+                throw new LauncherException(DescribeDownloadProblem(context, problem));
             }
         }
         finally
         {
             CleanToolSessions();
+        }
+    }
+
+    private string DescribeDownloadProblem(Context context, SteamProblem problem) =>
+        problem.Kind is SteamProblemKind.FolderAccess or SteamProblemKind.ToolStopped && preflight.IsDiskFull(context.Config.InstallDirectory)
+            ? SteamProblem.For(SteamProblemKind.DiskFull).Message
+            : problem.Message;
+
+    private void RequireRoom(string directory, bool downloadsGame)
+    {
+        if (preflight.FindProblem(directory, downloadsGame) is { } problem)
+        {
+            throw new LauncherException(problem);
         }
     }
 
@@ -246,6 +267,7 @@ public sealed class InstallPipeline(
         }
 
         RequireGameClosed(_detector.Detect(directory));
+        RequireRoom(directory, downloadsGame: false);
         var middle = (start + end) / 2;
         context.Enter(InstallActivity.AddingFiles, start, middle);
         await using (var archive = await OpenComponentAsync(context, component).ConfigureAwait(false))
@@ -281,6 +303,7 @@ public sealed class InstallPipeline(
             await RequireVerifiedAsync(component, directory, context.CancellationToken).ConfigureAwait(false);
         }
 
+        InstallReceipt.RecordFiles(directory, await quarantine.ListLibrariesAsync(context.CancellationToken).ConfigureAwait(false));
         return $"{component.DisplayName} {component.Version} is installed and verified.";
     }
 
@@ -320,7 +343,7 @@ public sealed class InstallPipeline(
         var trust = await components.InspectAsync(component, directory, cancellationToken).ConfigureAwait(false);
         if (trust.State != TrustState.Verified)
         {
-            throw new LauncherException($"{component.DisplayName} did not pass verification after it was installed. Your antivirus may have changed or removed a file.");
+            throw new LauncherException($"{component.DisplayName} did not pass verification after it was installed. Your antivirus may have changed or removed a file. Open Windows Security, then Protection history, allow the file, and try again.");
         }
     }
 

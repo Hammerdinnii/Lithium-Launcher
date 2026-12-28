@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             xmlns:views="using:LithiumLauncher.App.Views"
              x:Class="LithiumLauncher.App.Views.PlayView"
              x:DataType="vm:PlayViewModel">
   <StackPanel Spacing="20">
@@ -19,7 +20,7 @@
 
     <Border Classes="card" Padding="28">
       <Panel>
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
           <Button Classes="primary play" Content="{Binding PrimaryLabel}" Command="{Binding PrimaryCommand}" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
             <Border Background="{StaticResource Canvas}" CornerRadius="9" Padding="4" HorizontalAlignment="Left" IsVisible="{Binding ShowModes}">
@@ -31,6 +32,7 @@
             <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Hint}" />
             <Button Content="Open Repair &amp; Details" Command="{Binding OpenDetailsCommand}" IsVisible="{Binding HasProblem}" />
           </StackPanel>
+          <views:TechnicalDetailsView Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0" Text="{Binding TechnicalDetails}" IsVisible="{Binding HasTechnicalDetails}" />
         </Grid>
         <StackPanel Spacing="16" IsVisible="{Binding IsInstalling}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

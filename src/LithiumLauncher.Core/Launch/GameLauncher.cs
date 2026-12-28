@@ -28,7 +28,7 @@ public sealed class GameLauncher(ComponentManifest manifest, SetupInspector insp
         var report = await inspector.InspectAsync(config, cancellationToken).ConfigureAwait(false);
         if (!report.IsReady)
         {
-            throw new LauncherException(report.FirstProblem!.Message);
+            throw new LauncherException(report.Quarantine?.Summary ?? report.FirstProblem!.Message);
         }
 
         var start = BuildStartInfo(config, report.Install.ExecutablePath!);

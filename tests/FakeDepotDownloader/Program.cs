@@ -61,6 +61,31 @@ if (username == "mobile")
     Thread.Sleep(200);
 }
 
+string[]? refusal = username switch
+{
+    "throttled" => ["Failed to authenticate with Steam: Authentication failed with result RateLimitExceeded.", "Unable to get steam3 credentials.", "Error: InitializeSteam failed"],
+    "offline" => ["Connection to Steam failed. Trying again (#1)...", "Could not connect to Steam after 10 tries", "Error: InitializeSteam failed"],
+    "dropped" => ["Encountered error downloading chunk 0a1b: BadGateway", "Failed to find any server with chunk 0a1b for depot 471711. Aborting.", "The operation was canceled."],
+    "diskfull" => ["Failed to allocate file GameAssembly.dll: There is not enough space on the disk."],
+    "mystery" => ["Something nobody has seen before"],
+    _ => null
+};
+if (refusal is not null)
+{
+    foreach (var line in refusal)
+    {
+        Console.WriteLine(line);
+    }
+
+    return 1;
+}
+
+if (username == "reconnects")
+{
+    Console.WriteLine("Lost connection to Steam. Reconnecting");
+    Console.WriteLine("Encountered error downloading chunk 0a1b: BadGateway");
+}
+
 using (var storage = IsolatedStorageFile.GetUserStoreForAssembly())
 using (var stream = storage.OpenFile("account.config", FileMode.Create, FileAccess.Write))
 using (var writer = new StreamWriter(stream))
@@ -86,4 +111,5 @@ if (username == "hang")
 SyntheticGame.Write(directory);
 Console.WriteLine("100.00% " + Path.Combine(directory, "SyntheticGame_Data", "level0"));
 Console.WriteLine("Total downloaded: 4 bytes (4 bytes uncompressed) from 1 depots");
+Console.WriteLine("Disconnected from Steam");
 return 0;

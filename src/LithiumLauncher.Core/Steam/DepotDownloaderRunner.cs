@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -10,7 +11,10 @@ public sealed record DepotDownloadRequest(string ExecutablePath, string InstallD
 
 public sealed record DepotDownloadUpdate(double? Fraction, string? Line);
 
-public sealed record DepotDownloadResult(bool Succeeded, string? Failure, bool TokenLeftoversRemain);
+public sealed record DepotDownloadResult(SteamProblem? Problem, bool TokenLeftoversRemain)
+{
+    public bool Succeeded => Problem is null;
+}
 
 public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILauncherLog log, string? tokenStorageRoot = null)
 {
@@ -26,12 +30,11 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         CancellationToken cancellationToken = default)
     {
         var guard = SteamTokenGuard.Begin(_tokenStorageRoot, paths.TokenJournal);
-        string? failure;
-        bool succeeded;
+        SteamProblem? problem;
         try
         {
             using var session = new Session(credentials, interaction, progress, log);
-            (succeeded, failure) = await session.RunAsync(BuildStartInfo(request, credentials), cancellationToken).ConfigureAwait(false);
+            problem = await session.RunAsync(BuildStartInfo(request, credentials), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -42,7 +45,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             }
         }
 
-        return new DepotDownloadResult(succeeded, failure, guard.LeftoversRemain);
+        return new DepotDownloadResult(problem, guard.LeftoversRemain);
     }
 
     internal ProcessStartInfo BuildStartInfo(DepotDownloadRequest request, SteamCredentials credentials)
@@ -90,20 +93,25 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         private readonly SemaphoreSlim _promptGate = new(1, 1);
         private readonly CancellationTokenSource _abort = new();
         private readonly List<string> _sessionSecrets = [credentials.Username];
-        private readonly object _failureGate = new();
-        private volatile string? _failure;
+        private readonly object _problemGate = new();
+        private volatile SteamProblem? _problem;
         private volatile bool _codeRejected;
         private bool _passwordSent;
         private bool _mobileWaiting;
 
-        public async Task<(bool Succeeded, string? Failure)> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
+        public async Task<SteamProblem?> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _abort.Token);
             using var job = OperatingSystem.IsWindows() ? new ProcessLifetimeJob() : null;
             using var process = new Process { StartInfo = start };
-            if (!process.Start())
+            try
             {
-                return (false, "The Steam download tool could not be started.");
+                process.Start();
+            }
+            catch (Win32Exception exception)
+            {
+                log.Error("steam: the download tool could not be started", exception);
+                return SteamProblem.FromStartError(exception.NativeErrorCode);
             }
 
             try
@@ -120,7 +128,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             }
             catch (OperationCanceledException) when (_abort.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
-                return (false, _failure ?? "Steam sign-in was cancelled.");
+                return _problem ?? SteamProblem.For(SteamProblemKind.Cancelled);
             }
             finally
             {
@@ -128,9 +136,13 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 SetMobileWaiting(false);
             }
 
-            return process.ExitCode == 0 && _failure is null
-                ? (true, null)
-                : (false, _failure ?? $"The Steam download tool stopped with code {process.ExitCode}.");
+            if (process.ExitCode == 0)
+            {
+                return _problem is { StopsAFinishedDownload: true } ? _problem : null;
+            }
+
+            var stopped = SteamProblem.FromExitCode(process.ExitCode);
+            return stopped.Outranks(_problem) ? stopped : _problem;
         }
 
         public void Dispose()
@@ -166,7 +178,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 SetMobileWaiting(false);
             }
 
-            NoteFailure(DepotDownloaderOutput.MatchFailure(line));
+            Note(SteamProblem.FromLine(line));
             var fraction = DepotDownloaderOutput.MatchProgress(line);
             var safe = Sanitize(line);
             progress?.Report(new DepotDownloadUpdate(fraction, safe));
@@ -176,13 +188,13 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             }
         }
 
-        private void NoteFailure(string? reason)
+        private void Note(SteamProblem? problem)
         {
-            lock (_failureGate)
+            lock (_problemGate)
             {
-                if (reason is not null && (_failure is null || reason != DepotDownloaderOutput.UnexplainedSignInFailure))
+                if (problem?.Outranks(_problem) == true)
                 {
-                    _failure = reason;
+                    _problem = problem;
                 }
             }
         }
@@ -219,7 +231,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         {
             if (_passwordSent)
             {
-                Abort("Steam asked for the password again, so the sign-in was stopped.");
+                Abort(SteamProblemKind.WrongPassword);
             }
 
             _passwordSent = true;
@@ -234,7 +246,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             var code = (await interaction.RequestGuardCodeAsync(challenge, cancellationToken).ConfigureAwait(false))?.Trim();
             if (string.IsNullOrEmpty(code) || code.Any(character => !char.IsAsciiLetterOrDigit(character)))
             {
-                Abort("Steam sign-in was cancelled.");
+                Abort(SteamProblemKind.Cancelled);
             }
 
             lock (_sessionSecrets)
@@ -276,9 +288,9 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             }
         }
 
-        private void Abort(string reason)
+        private void Abort(SteamProblemKind kind)
         {
-            _failure ??= reason;
+            Note(SteamProblem.For(kind));
             _abort.Cancel();
             _abort.Token.ThrowIfCancellationRequested();
         }

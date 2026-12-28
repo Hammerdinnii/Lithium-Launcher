@@ -8,6 +8,7 @@ using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Status;
+using LithiumLauncher.Core.Trust;
 
 namespace LithiumLauncher.App.ViewModels;
 
@@ -53,6 +54,10 @@ public sealed partial class PlayViewModel : ObservableObject
     private bool _hasProblem;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTechnicalDetails))]
+    private string? _technicalDetails;
+
+    [ObservableProperty]
     private bool _showModes;
 
     public PlayViewModel(AppServices services, SetupViewModel setup, Action openDetails)
@@ -92,6 +97,8 @@ public sealed partial class PlayViewModel : ObservableObject
     public bool IsInstalling => Stage == PlayStage.Installing;
 
     public bool IsReady => Stage == PlayStage.Ready;
+
+    public bool HasTechnicalDetails => TechnicalDetails is not null;
 
     public double ProgressValue => _setup.Overall * 100;
 
@@ -245,13 +252,16 @@ public sealed partial class PlayViewModel : ObservableObject
         ShowModes = _report?.IsInstalled == true && Stage != PlayStage.Installing;
         PrimaryLabel = Stage switch
         {
+            PlayStage.Install when _report?.Quarantine is not null => QuarantineReport.RepairLabel,
             PlayStage.Install => _report?.Install.IsValid == true ? "Finish install" : "Install LithiumRR",
             PlayStage.Checking when _report is null => "Checking…",
             PlayStage.Playing => "Playing",
             _ => "Play"
         };
-        var problem = _launchError ?? (Stage is PlayStage.Install or PlayStage.Checking ? _setup.Failure : null);
+        var failure = Stage is PlayStage.Install or PlayStage.Checking ? _setup.Failure : null;
+        var problem = _launchError ?? failure ?? (Stage == PlayStage.Install ? _report?.Quarantine?.Summary : null);
         HasProblem = problem is not null;
+        TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;
         Hint = problem ?? DescribeStage();
         PrimaryCommand.NotifyCanExecuteChanged();
     }

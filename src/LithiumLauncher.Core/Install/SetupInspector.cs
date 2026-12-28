@@ -25,7 +25,7 @@ public enum SetupState
 
 public sealed record SetupStepStatus(SetupStep Step, SetupState State, string Message);
 
-public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepStatus> Steps)
+public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepStatus> Steps, QuarantineReport? Quarantine = null)
 {
     public bool IsReady => Steps.All(step => step.State == SetupState.Completed);
 
@@ -38,7 +38,7 @@ public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepSta
     public SetupStepStatus? FirstProblem => Steps.FirstOrDefault(step => step.State != SetupState.Completed);
 }
 
-public sealed class SetupInspector(ComponentManifest manifest, ComponentInspector components)
+public sealed class SetupInspector(ComponentManifest manifest, ComponentInspector components, QuarantineDetector quarantine)
 {
     public const string MultiplayerPending = "Multiplayer setup in progress on server.";
     public const string ServerMissing = "This launcher has no server address yet. Add one in Settings, under Advanced.";
@@ -64,11 +64,19 @@ public sealed class SetupInspector(ComponentManifest manifest, ComponentInspecto
             InspectConfiguration(config, directory)
         };
 
+        var needsFiles = install.IsValid
+            && steps.Any(step => step.Step is SetupStep.BepInEx or SetupStep.Redirector && step.State != SetupState.Completed);
+        var missing = needsFiles ? await quarantine.DetectAsync(directory, cancellationToken).ConfigureAwait(false) : null;
+        if (missing is not null)
+        {
+            ExplainMissingFiles(steps, missing);
+        }
+
         var blocker = steps.FirstOrDefault(step => step.State != SetupState.Completed);
         steps.Add(blocker is null
             ? new SetupStepStatus(SetupStep.Ready, SetupState.Completed, "Everything is verified. You can play.")
             : new SetupStepStatus(SetupStep.Ready, SetupState.Pending, "Finish the steps above first."));
-        return new SetupReport(install, steps);
+        return new SetupReport(install, steps, missing);
     }
 
     public ComponentDescriptor? FindUnityLibraries(GameInstall install, out string? unityVersion)
@@ -107,6 +115,18 @@ public sealed class SetupInspector(ComponentManifest manifest, ComponentInspecto
         return BepInExConfigFile.Contains(GetBepInExConfigPath(directory), OfflineUnityLibraries)
             ? bepInEx
             : new SetupStepStatus(SetupStep.BepInEx, SetupState.NeedsAttention, "BepInEx is still set to download files by itself.");
+    }
+
+    private void ExplainMissingFiles(List<SetupStepStatus> steps, QuarantineReport missing)
+    {
+        foreach (var group in missing.Files.GroupBy(file => file == manifest.Redirector.EntryPoint ? SetupStep.Redirector : SetupStep.BepInEx))
+        {
+            var index = steps.FindIndex(step => step.Step == group.Key);
+            if (steps[index].State != SetupState.Completed)
+            {
+                steps[index] = new SetupStepStatus(group.Key, SetupState.NeedsAttention, new QuarantineReport([.. group]).ShortDetail);
+            }
+        }
     }
 
     private SetupStepStatus InspectConfiguration(LauncherConfig config, string directory)

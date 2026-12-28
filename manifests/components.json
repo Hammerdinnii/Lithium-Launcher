@@ -5,6 +5,7 @@
     "appId": 471710,
     "depotId": 471711,
     "manifestId": "6426603215211043630",
+    "requiredFreeGigabytes": 10,
     "launchArguments": {
       "VR": ["+mode:vr"],
       "Screen": ["+mode:screen"]

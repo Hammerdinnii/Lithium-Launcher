@@ -28,7 +28,40 @@ public sealed class NullLauncherLog : ILauncherLog
     }
 }
 
-public sealed class FileLauncherLog(AppPaths paths, Func<Redactor> redactor) : ILauncherLog
+public sealed class LogTail(int capacity = 200)
+{
+    private readonly Queue<string> _lines = new();
+
+    public void Clear()
+    {
+        lock (_lines)
+        {
+            _lines.Clear();
+        }
+    }
+
+    public void Add(string line)
+    {
+        lock (_lines)
+        {
+            _lines.Enqueue(line);
+            while (_lines.Count > capacity)
+            {
+                _lines.Dequeue();
+            }
+        }
+    }
+
+    public override string ToString()
+    {
+        lock (_lines)
+        {
+            return string.Join('\n', _lines);
+        }
+    }
+}
+
+public sealed class FileLauncherLog(AppPaths paths, Func<Redactor> redactor, LogTail? tail = null) : ILauncherLog
 {
     private const int KeepFiles = 7;
 
@@ -46,6 +79,7 @@ public sealed class FileLauncherLog(AppPaths paths, Func<Redactor> redactor) : I
     {
         var now = DateTimeOffset.UtcNow;
         var safe = redactor().Redact(message).Text;
+        tail?.Add($"{now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} {safe}");
         var line = $"{now.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture)}Z {level} {safe}{Environment.NewLine}";
         lock (_gate)
         {

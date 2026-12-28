@@ -9,7 +9,7 @@ The open-source Windows launcher for LithiumRR, a community server for Rec Room 
 
 ## Download and play
 
-You need Windows 10 or 11 (64-bit) and a Steam account that has Rec Room in its library.
+You need Windows 10 or 11 (64-bit), a Steam account that has Rec Room in its library, and about 11 GB of free disk space.
 
 1. Open [Releases](https://github.com/Hammerdinnii/Lithium-Launcher/releases/latest) and download `LithiumRR-Launcher-win-x64.exe`.
 2. [Check your download](#check-your-download).
@@ -17,7 +17,7 @@ You need Windows 10 or 11 (64-bit) and a Steam account that has Rec Room in its 
 4. Click **Install LithiumRR** and sign in to Steam when asked. The launcher does the rest.
 5. When the button changes to **Play**, choose **Screen** or **VR** and click it.
 
-There is nothing to configure. If something breaks, open **Repair & Details** and click **Verify & Repair Files**.
+There is nothing to configure. If something breaks, the Play page says what happened and what to do. You can also open **Repair & Details** and click **Verify & Repair Files**.
 
 ## Check your download
 

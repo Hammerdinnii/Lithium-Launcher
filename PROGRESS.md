@@ -6,6 +6,7 @@
 | 2. Dark desktop UI | Done |
 | 3. Cloud build, checksums, attestations, README | Done |
 | 4. Zero-configuration play | Done |
+| 5. Checks before installing and plain-English recovery | Done |
 
 ## Milestone 1
 
@@ -52,6 +53,14 @@ On 28 December 2026, on Windows 11, against the live server:
 - **Not tried:** the Steam download inside the launcher. Steam refused the account's sign-in, so the game files came from the Steam app's own download of the same build and were checked against Steam's checksums.
 - **Not tried:** VR in a headset.
 - The first start after switching servers showed "error code: name" and then "Login failed". The game had saved the old server's addresses and account. RETRY cleared both, and the next start signed in directly.
+
+## Milestone 5
+
+- Free space and write access are checked before Steam is asked for anything.
+- 18 kinds of Steam download problems have their own message and next step.
+- "Show technical details" on the Play and Repair & Details pages.
+- Libraries that disappear after an install are named and put back with one click.
+- 361 tests.
 
 ## Not tested yet
 

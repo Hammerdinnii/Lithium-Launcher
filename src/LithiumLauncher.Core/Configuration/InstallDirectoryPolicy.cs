@@ -1,3 +1,5 @@
+using LithiumLauncher.Core.Install;
+
 namespace LithiumLauncher.Core.Configuration;
 
 public static class InstallDirectoryPolicy
@@ -63,6 +65,7 @@ public static class InstallDirectoryPolicy
 
         return !Directory.EnumerateFileSystemEntries(directory).Any()
             || Directory.Exists(Path.Combine(directory, ".DepotDownloader"))
+            || File.Exists(InstallReceipt.GetPath(directory))
             || File.Exists(Path.Combine(directory, "GameAssembly.dll"));
     }
 
