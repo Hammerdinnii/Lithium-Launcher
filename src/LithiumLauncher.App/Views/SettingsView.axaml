@@ -57,6 +57,19 @@
     </Border>
 
     <Border Classes="card">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <Button Content="Create Desktop Shortcut" Command="{Binding CreateShortcutCommand}" />
+        <Panel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Classes="muted" Text="Start the launcher from your desktop." IsVisible="{Binding ShortcutResult, Converter={x:Static ObjectConverters.IsNull}}" />
+          <TextBlock Classes.warn="{Binding ShortcutFailed}"
+                     Classes.good="{Binding !ShortcutFailed}"
+                     Text="{Binding ShortcutResult}"
+                     IsVisible="{Binding ShortcutResult, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Panel>
+      </Grid>
+    </Border>
+
+    <Border Classes="card">
       <StackPanel Spacing="12">
         <TextBlock Classes="heading" Text="Get help on Discord" />
         <TextBlock Classes="muted" Text="Create a .zip with the launcher logs, the BepInEx logs, and a short summary. Nothing is uploaded. These details are removed before the file is saved:" />

@@ -67,6 +67,8 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Support bundles.** The export removes your Windows user name, PC name, folder paths, Steam names, IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
 
+**Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created, and never one that holds your personal files.
+
 **After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's BepInEx log on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
 ## For the server owner
@@ -82,7 +84,7 @@ Keep these out of Git. Leave [`manifests/server-defaults.json`](manifests/server
 | `PHOTON_VOICE_APP_ID` | `00000000-0000-0000-0000-000000000000` |
 | `PHOTON_CHAT_APP_ID` | `00000000-0000-0000-0000-000000000000` |
 
-The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Only `LITHIUM_SERVER_URL` is needed when your server answers `/launcher/config.json`, because the launcher gets the Photon App IDs from there. [`docs/launcher-config.md`](docs/launcher-config.md) describes that answer and which value wins.
+The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Only `LITHIUM_SERVER_URL` is needed when your server answers `/launcher/config.json`, because the launcher gets the Photon App IDs from there. [`docs/launcher-config.md`](docs/launcher-config.md) describes that answer and which value wins. The same answer can carry an announcement and the newest launcher version.
 
 The server must also answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
 

@@ -23,6 +23,10 @@ public sealed record PlatformServices
 
     public GameWatchOptions GameWatch { get; init; } = new();
 
+    public IShortcutWriter Shortcuts { get; init; } = new SystemShortcutWriter();
+
+    public string? LauncherPath { get; init; } = Environment.ProcessPath;
+
     public string DesktopDirectory { get; init; } =
         Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify);
 }
@@ -79,11 +83,19 @@ public sealed class AppServices
         VrRuntimes = new VrRuntimeDetector(_platform.Registry, _platform.VrFolders);
         Status = new LithiumStatusClient(statusClient);
         SupportBundles = new SupportBundleExporter(paths);
+        GameFolder = new GameFolderReset(manifest.Game, paths, Log, _platform.LauncherPath);
+        DismissedNotices = new DismissedNotices(paths);
     }
 
     public event EventHandler? ConfigChanged;
 
     public bool IsPublicRelease { get; init; } = BuildInfo.IsPublicRelease;
+
+    public string CurrentVersion { get; init; } = BuildInfo.Version;
+
+    public string? Announcement => _remoteConfig?.Announcement;
+
+    public UpdateAdvice? Update => UpdateAdvice.Find(CurrentVersion, _remoteConfig?.LatestLauncherVersion, _remoteConfig?.MinLauncherVersion);
 
     public ComponentManifest Manifest { get; }
 
@@ -120,6 +132,10 @@ public sealed class AppServices
     public LithiumStatusClient Status { get; }
 
     public SupportBundleExporter SupportBundles { get; }
+
+    public GameFolderReset GameFolder { get; }
+
+    public DismissedNotices DismissedNotices { get; }
 
     public static AppServices CreateDefault() => new(
         AppPaths.ForCurrentUser(),
@@ -190,6 +206,13 @@ public sealed class AppServices
         var privacy = CreateRedactionContext() with { SteamNames = SteamNames.Find(_platform.Registry) };
         var request = new SupportBundleRequest(Config, privacy) { Setup = setup, LastSession = LastSession };
         return Task.Run(() => SupportBundles.ExportAsync(request, _platform.DesktopDirectory));
+    }
+
+    public void CreateDesktopShortcut()
+    {
+        var launcher = _platform.LauncherPath ?? throw new LauncherException("The launcher could not find its own file.");
+        Directory.CreateDirectory(_platform.DesktopDirectory);
+        _platform.Shortcuts.Write(Path.Combine(_platform.DesktopDirectory, "LithiumRR Launcher.lnk"), launcher, "Play Rec Room on LithiumRR");
     }
 
     private void ApplyConfig()

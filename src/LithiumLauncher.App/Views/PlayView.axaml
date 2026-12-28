@@ -18,6 +18,22 @@
       </Border>
     </Grid>
 
+    <Border Classes="card bar" IsVisible="{Binding Notices.HasAnnouncement}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <TextBlock Text="News" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Notices.Announcement}" VerticalAlignment="Center" AutomationProperties.Name="Announcement" />
+        <Button Grid.Column="2" Content="Dismiss" Command="{Binding Notices.DismissAnnouncementCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card bar" Classes.notice="{Binding Notices.IsUpdateRequired}" IsVisible="{Binding Notices.HasUpdate}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Classes.warn="{Binding Notices.IsUpdateRequired}" Text="{Binding Notices.UpdateText}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Open download page" Command="{Binding Notices.DownloadUpdateCommand}" IsVisible="{Binding Notices.CanDownloadUpdate}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Content="Dismiss" Command="{Binding Notices.DismissUpdateCommand}" IsVisible="{Binding Notices.CanDismissUpdate}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
     <Border Classes="card notice" IsVisible="{Binding HasGameProblem}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
         <Viewbox Width="22" Height="22" VerticalAlignment="Top" Margin="0,3,0,0">
@@ -43,7 +59,7 @@
 
     <Border Classes="card" Padding="28">
       <Panel>
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
           <Button Classes="primary play" Content="{Binding PrimaryLabel}" Command="{Binding PrimaryCommand}" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
             <Border Background="{StaticResource Canvas}" CornerRadius="9" Padding="4" HorizontalAlignment="Left" IsVisible="{Binding ShowModes}">
@@ -55,7 +71,11 @@
             <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Hint}" />
             <Button Content="Open Repair &amp; Details" Command="{Binding OpenDetailsCommand}" IsVisible="{Binding HasProblem}" />
           </StackPanel>
-          <views:TechnicalDetailsView Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0" Text="{Binding TechnicalDetails}" IsVisible="{Binding HasTechnicalDetails}" />
+          <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,20,0,0" IsVisible="{Binding ShowVrHint}">
+            <TextBlock Classes="warn" Text="{Binding VrHint}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Switch to Screen" Command="{Binding SwitchToScreenCommand}" VerticalAlignment="Center" />
+          </Grid>
+          <views:TechnicalDetailsView Grid.Row="2" Grid.ColumnSpan="2" Margin="0,20,0,0" Text="{Binding TechnicalDetails}" IsVisible="{Binding HasTechnicalDetails}" />
         </Grid>
         <StackPanel Spacing="16" IsVisible="{Binding IsInstalling}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

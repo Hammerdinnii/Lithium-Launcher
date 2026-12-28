@@ -58,9 +58,9 @@ public sealed class StubShell : IShell
 
     public void RevealFile(string path) => Revealed = path;
 
-    public void OpenLink(Uri address)
-    {
-    }
+    public Uri? Opened { get; private set; }
+
+    public void OpenLink(Uri address) => Opened = address;
 }
 
 public sealed class AppHarness : IDisposable
@@ -88,7 +88,8 @@ public sealed class AppHarness : IDisposable
         bool gameInstalled = false,
         bool publicRelease = false,
         ServerDefaults? defaults = null,
-        string? remoteConfig = null)
+        string? remoteConfig = null,
+        string version = "0.1.0")
     {
         var (manifest, http) = TestComponents.CreateCatalog();
         Http = http;
@@ -139,10 +140,13 @@ public sealed class AppHarness : IDisposable
                     Path.Combine(Workspace.Root, "programs"),
                     Path.Combine(Workspace.Root, "programs-x86")),
                 GameWatch = new GameWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20) },
-                DesktopDirectory = DesktopDirectory
+                DesktopDirectory = DesktopDirectory,
+                Shortcuts = Shortcuts,
+                LauncherPath = Path.Combine(Workspace.Root, "launcher", "LithiumRR-Launcher.exe")
             })
         {
-            IsPublicRelease = publicRelease
+            IsPublicRelease = publicRelease,
+            CurrentVersion = version
         };
         if (configured)
         {
@@ -150,6 +154,7 @@ public sealed class AppHarness : IDisposable
         }
 
         Main = new MainWindowViewModel(Services, Shell);
+        Main.Play.Notices.Refresh();
         Window = new MainWindow { DataContext = Main };
     }
 
@@ -162,6 +167,8 @@ public sealed class AppHarness : IDisposable
     public StubGames Games { get; } = new();
 
     public StubRegistry Registry { get; } = new();
+
+    public StubShortcuts Shortcuts { get; } = new();
 
     public string DesktopDirectory => Path.Combine(Workspace.Root, "desktop");
 

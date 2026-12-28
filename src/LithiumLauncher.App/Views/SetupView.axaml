@@ -83,5 +83,14 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Start over" />
+        <TextBlock Classes="muted" Text="Deletes the whole game folder and installs everything again. Try the repair above first, because this downloads the game again." />
+        <Button Content="Reset / Clean Reinstall Game Files" Command="{Binding ResetCommand}" />
+        <TextBlock Classes="warn" Text="{Binding ResetNotice}" IsVisible="{Binding ResetNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Border>
   </StackPanel>
 </UserControl>

@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using LithiumLauncher.Core.Archives;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Configuration;
@@ -130,7 +129,7 @@ public sealed class InstallPipeline(
         }
 
         var install = _detector.Detect(directory);
-        RequireGameClosed(install);
+        GameProcesses.RequireClosed(install);
         if (install.IsValid && !context.VerifyEverything)
         {
             return install.Summary;
@@ -266,7 +265,7 @@ public sealed class InstallPipeline(
             return;
         }
 
-        RequireGameClosed(_detector.Detect(directory));
+        GameProcesses.RequireClosed(_detector.Detect(directory));
         RequireRoom(directory, downloadsGame: false);
         var middle = (start + end) / 2;
         context.Enter(InstallActivity.AddingFiles, start, middle);
@@ -289,7 +288,7 @@ public sealed class InstallPipeline(
         var target = component.GetEntryPointPath(directory);
         if (!await ComponentVerifier.MatchesAsync(component, target, context.CancellationToken).ConfigureAwait(false))
         {
-            RequireGameClosed(_detector.Detect(directory));
+            GameProcesses.RequireClosed(_detector.Detect(directory));
             context.Enter(InstallActivity.AddingFiles, 0.96, 0.98);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             var temporary = target + ".tmp";
@@ -344,25 +343,6 @@ public sealed class InstallPipeline(
         if (trust.State != TrustState.Verified)
         {
             throw new LauncherException($"{component.DisplayName} did not pass verification after it was installed. Your antivirus may have changed or removed a file. Open Windows Security, then Protection history, allow the file, and try again.");
-        }
-    }
-
-    private static void RequireGameClosed(GameInstall install)
-    {
-        if (install.ExecutablePath is null)
-        {
-            return;
-        }
-
-        var running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(install.ExecutablePath));
-        foreach (var process in running)
-        {
-            process.Dispose();
-        }
-
-        if (running.Length > 0)
-        {
-            throw new LauncherException("Close Rec Room first, then try again.");
         }
     }
 
