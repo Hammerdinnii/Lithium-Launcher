@@ -10,7 +10,25 @@ public sealed class GameFolderReset(GameTarget game, AppPaths paths, ILauncherLo
     public const string NotOurs =
         "The launcher did not create this folder, so it will not delete it. Use Verify & Repair Files instead, or delete the folder yourself.";
 
+    public const string UnknownContents =
+        "The launcher cannot tell which files in this folder belong to the game. Use Verify & Repair Files first, then try again.";
+
     private const string RemovalMarker = ".removing-";
+
+    private static readonly string[] AddedEntries =
+    [
+        DepotMetadata.FolderName,
+        InstallReceipt.FileName,
+        InstallReceipt.FileName + ".tmp",
+        "BepInEx",
+        "dotnet",
+        "winhttp.dll",
+        "doorstop_config.ini",
+        ".doorstop_version",
+        "changelog.txt",
+        "desktop.ini",
+        "Thumbs.db"
+    ];
 
     private static readonly EnumerationOptions OwnFiles = new()
     {
@@ -43,9 +61,12 @@ public sealed class GameFolderReset(GameTarget game, AppPaths paths, ILauncherLo
             return "The install folder also contains your personal files or the launcher itself, so it will not be deleted.";
         }
 
-        return IsSame(folder.FullName, paths.DefaultInstallDirectory) || InstallReceipt.Read(folder.FullName)?.Claims(folder.FullName) == true
-            ? null
-            : NotOurs;
+        if (IsSame(folder.FullName, paths.DefaultInstallDirectory))
+        {
+            return null;
+        }
+
+        return InstallReceipt.Read(folder.FullName)?.Claims(folder.FullName) == true ? FindForeignContents(folder) : NotOurs;
     }
 
     public string? Delete(string directory)
@@ -85,6 +106,47 @@ public sealed class GameFolderReset(GameTarget game, AppPaths paths, ILauncherLo
             return removing;
         }
     }
+
+    private string? FindForeignContents(DirectoryInfo folder)
+    {
+        try
+        {
+            var known = AddedEntries.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var manifest = DepotMetadata.GetManifestPath(folder.FullName, game.DepotId, game.ManifestNumber);
+            var knowsGameFiles = DepotMetadata.HasIntactManifest(manifest);
+            if (knowsGameFiles)
+            {
+                known.UnionWith(DepotMetadata.ReadManifest(manifest).Select(file => file.RelativePath.Split('/')[0]));
+            }
+
+            var foreign = folder.EnumerateFileSystemInfos()
+                .Where(entry => !known.Contains(entry.Name) && !IsLoaderCrash(entry) && HoldsFiles(entry))
+                .Select(entry => entry.Name)
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault();
+            if (foreign is null)
+            {
+                return null;
+            }
+
+            return knowsGameFiles
+                ? $"The install folder also contains \"{foreign}\", which does not belong to the game. Move it somewhere else first, then try again."
+                : UnknownContents;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
+        {
+            log.Error("reset: the game folder could not be checked", exception);
+            return UnknownContents;
+        }
+    }
+
+    private static bool IsLoaderCrash(FileSystemInfo entry) =>
+        entry is FileInfo
+        && entry.Name.StartsWith("preloader_", StringComparison.OrdinalIgnoreCase)
+        && entry.Name.EndsWith(".log", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HoldsFiles(FileSystemInfo entry) =>
+        entry is not DirectoryInfo directory || directory.EnumerateFiles("*", SearchOption.AllDirectories).Any();
 
     private IEnumerable<string> ProtectedFolders()
     {
