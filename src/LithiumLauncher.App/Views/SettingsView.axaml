@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <StackPanel Spacing="20">
+    <TextBlock Classes="title" Text="Settings &amp; Diagnostics" />
+
+    <Border Classes="card">
+      <StackPanel Spacing="18">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Server address" FontWeight="Medium" />
+          <TextBox Text="{Binding ServerUrl}" Watermark="https://" AutomationProperties.Name="Server address" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Install folder" FontWeight="Medium" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBox Text="{Binding InstallDirectory}" AutomationProperties.Name="Install folder" />
+            <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseCommand}" />
+            <Button Grid.Column="2" Content="Open Game Folder" Command="{Binding OpenGameFolderCommand}" />
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Photon App IDs" FontWeight="Medium" />
+          <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+            <TextBlock Classes="muted" Text="Realtime" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding PhotonRealtime}" AutomationProperties.Name="Photon Realtime App ID" />
+            <TextBlock Grid.Row="1" Classes="muted" Text="Voice" VerticalAlignment="Center" />
+            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PhotonVoice}" AutomationProperties.Name="Photon Voice App ID" />
+            <TextBlock Grid.Row="2" Classes="muted" Text="Chat" VerticalAlignment="Center" />
+            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PhotonChat}" AutomationProperties.Name="Photon Chat App ID" />
+          </Grid>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Text="Extra launch flags (optional)" FontWeight="Medium" />
+          <TextBox Text="{Binding CustomLaunchFlags}" AutomationProperties.Name="Extra launch flags" />
+        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+          <Button Classes="primary" Content="Save settings" Command="{Binding SaveCommand}" />
+          <Panel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Classes="warn" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Classes="good" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Panel>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Get help on Discord" />
+        <TextBlock Classes="muted" Text="Create a .zip with the launcher log and the BepInEx log. Nothing is uploaded. These details are removed before the file is saved:" />
+        <ItemsControl ItemsSource="{Binding ScrubbedItems}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="x:String">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,3">
+                <Viewbox Width="16" Height="16" VerticalAlignment="Top" Margin="0,3,0,0">
+                  <Path Width="24" Height="24" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                </Viewbox>
+                <TextBlock Grid.Column="1" Text="{Binding}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,4,0,0">
+          <Button Content="Export Safe Support Bundle (.zip)" Command="{Binding ExportCommand}" />
+          <TextBlock Grid.Column="1"
+                     VerticalAlignment="Center"
+                     Classes.warn="{Binding ExportFailed}"
+                     Classes.good="{Binding !ExportFailed}"
+                     Text="{Binding ExportResult}" />
+        </Grid>
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

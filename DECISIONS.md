@@ -57,3 +57,15 @@ On first launch BepInEx normally downloads Unity reference libraries from `unity
 ## 10. Launch flags
 
 Screen and VR modes use `+mode:screen` and `+mode:vr`, which players documented on the Steam forums. They are data in `manifests/components.json`, so they can change without code. The game's `.exe` is found by Unity's naming rule (`Name.exe` next to `Name_Data`) because no public source confirms its name for this build.
+
+## 11. Avalonia 11.3
+
+Avalonia 12 ships source generators that need a newer compiler than the .NET 8 SDK has, so it does not build on .NET 8. The launcher uses 11.3.24. Avalonia's build-time telemetry is replaced with an empty target in `Directory.Build.targets`.
+
+## 12. A plain single-file build
+
+The release is self-contained, uncompressed, and untrimmed, which makes it about 95 MB. Compression and trimming would shrink it, but packed executables are more likely to be flagged by antivirus tools, and trimming can break the UI in ways tests do not catch. The `.exe` is not code signed, so Windows SmartScreen may warn on first run. The README explains how to check the file instead.
+
+## 13. Look and feel
+
+Near-black neutral surfaces, one crimson accent taken from the colour of a lithium flame, amber only for problems, green only for verified. The "Li" tile is original artwork. No Rec Room logos or images are used.

@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.SetupView"
+             x:DataType="vm:SetupViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.badge">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Background" Value="{StaticResource CardRaised}" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.badge.done">
+      <Setter Property="Background" Value="#1E3B2E" />
+    </Style>
+    <Style Selector="Border.badge.warn">
+      <Setter Property="Background" Value="#40341A" />
+    </Style>
+    <Style Selector="Border.badge.running">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="20">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="title" Text="Setup &amp; Repair" />
+      <TextBlock Classes="muted" Classes.warn="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
+    </StackPanel>
+
+    <Border Classes="card" Padding="22,8">
+      <ItemsControl ItemsSource="{Binding Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SetupStepViewModel">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,14">
+              <Border Classes="badge"
+                      Classes.done="{Binding IsCompleted}"
+                      Classes.warn="{Binding NeedsAttention}"
+                      Classes.running="{Binding IsRunning}">
+                <Panel>
+                  <TextBlock Text="{Binding Number}" IsVisible="{Binding IsPending}" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Number}" IsVisible="{Binding IsRunning}" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Viewbox Width="18" Height="18" IsVisible="{Binding IsCompleted}">
+                    <Path Width="24" Height="24" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                  </Viewbox>
+                  <Viewbox Width="18" Height="18" IsVisible="{Binding NeedsAttention}">
+                    <Path Width="24" Height="24" Data="{StaticResource IconWarn}" Stroke="{StaticResource Warn}" StrokeThickness="3" StrokeLineCap="Round" />
+                  </Viewbox>
+                </Panel>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" />
+                <TextBlock Classes="muted" Text="{Binding Message}" />
+                <Grid ColumnDefinitions="*,44" ColumnSpacing="12" IsVisible="{Binding ShowProgress}" Margin="0,8,0,0">
+                  <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ProgressText}" TextAlignment="Right" />
+                </Grid>
+              </StackPanel>
+              <TextBlock Grid.Column="2" Classes="muted" Classes.warn="{Binding NeedsAttention}" Classes.good="{Binding IsCompleted}" Text="{Binding StateLabel}" FontSize="13" Margin="0,1,0,0" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <Button Classes="primary" Content="Start setup" Command="{Binding StartCommand}" IsVisible="{Binding !IsReady}" />
+      <Button Content="Verify &amp; Repair Files" Command="{Binding RepairCommand}" />
+      <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+    </StackPanel>
+    <TextBlock Classes="muted" MaxWidth="640" HorizontalAlignment="Left" Text="Verify &amp; Repair checks every game file and every added component. It asks for Steam only if game files need to be downloaded again." />
+  </StackPanel>
+</UserControl>

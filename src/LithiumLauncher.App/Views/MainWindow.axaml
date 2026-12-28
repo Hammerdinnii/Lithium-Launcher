@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:LithiumLauncher.App.ViewModels"
+        xmlns:views="using:LithiumLauncher.App.Views"
+        x:Class="LithiumLauncher.App.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="LithiumRR Launcher"
+        Icon="avares://LithiumRR-Launcher/Assets/lithium.ico"
+        Width="1080"
+        Height="740"
+        MinWidth="900"
+        MinHeight="620"
+        WindowStartupLocation="CenterScreen">
+  <Panel>
+    <Grid ColumnDefinitions="232,*">
+      <Border Background="{StaticResource Rail}" Padding="16,22">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="6,0,0,28">
+            <Border Background="{StaticResource Accent}" CornerRadius="9" Width="44" Height="44">
+              <Panel>
+                <TextBlock Text="3" FontSize="9" LineHeight="10" Foreground="#FFD6DF" Margin="6,5,0,0" FontWeight="SemiBold" />
+                <TextBlock Text="Li" FontSize="21" LineHeight="26" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,5,0,0" />
+              </Panel>
+            </Border>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="LithiumRR" FontSize="17" LineHeight="22" FontWeight="SemiBold" />
+              <TextBlock Classes="muted" Text="Launcher" FontSize="13" LineHeight="18" />
+            </StackPanel>
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Classes="muted" Text="{Binding Version}" FontSize="12.5" Margin="6,0" />
+          <ListBox Classes="nav" ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" AutomationProperties.Name="Pages">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:NavigationItem">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                  <Path Classes="icon" Data="{Binding Icon, Converter={x:Static views:IconConverter.Instance}}" />
+                  <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top"
+                Background="{StaticResource Card}"
+                Padding="32,12"
+                IsVisible="{Binding StartupWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Classes="warn" Text="{Binding StartupWarning}" />
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ContentControl Content="{Binding SelectedPage.Content}" Margin="32,28,32,32" />
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+    <views:SteamPromptView DataContext="{Binding SteamPrompt}" IsVisible="{Binding IsOpen}" />
+  </Panel>
+</Window>
