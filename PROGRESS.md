@@ -9,6 +9,7 @@
 | 5. Checks before installing and plain-English recovery | Done |
 | 6. Crash watcher and support bundle audit | Done |
 | 7. VR hint, announcements, shortcut, and clean reinstall | Done |
+| 8. .NET 10 and preparation for going public | Done |
 
 ## Milestone 1
 
@@ -82,6 +83,13 @@ On 28 December 2026, on Windows 11, against the live server:
 - **Reset / Clean Reinstall Game Files** on Repair & Details, with a confirmation that shows the exact folder.
 - Broken text in an answer from the server can no longer stop the status check.
 - 509 tests.
+
+## Milestone 8
+
+- .NET 10 replaces .NET 8, which no longer gets security fixes.
+- `SECURITY.md` and a short checklist in the README for making the repository public.
+- Every file and commit message in the Git history was searched for passwords, tokens, private keys, real Photon App IDs, Steam IDs, personal folders, personal e-mail addresses, and game files. None were found.
+- The published `.exe` was started under Wine 10 and opened its window.
 
 ## Not tested yet
 

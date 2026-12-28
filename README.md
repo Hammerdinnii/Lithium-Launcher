@@ -90,7 +90,13 @@ The server must also answer the two addresses in [`docs/status-api.md`](docs/sta
 
 ### Test while the repository is private
 
-**Build a test `.exe` on your Windows PC.** This uses no GitHub Actions minutes. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), open PowerShell in the repository folder, and run:
+**Build a test `.exe` on your Windows PC.** This uses no GitHub Actions minutes. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) once:
+
+```powershell
+winget install Microsoft.DotNet.SDK.10
+```
+
+Then open a new PowerShell window in the repository folder and run:
 
 ```powershell
 dotnet publish src/LithiumLauncher.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
@@ -132,7 +138,7 @@ Every component's address, version, size, and SHA-256 is in [`manifests/componen
 
 ## Build it yourself
 
-You need the .NET 8 SDK. It builds and tests on Linux and Windows.
+You need the .NET 10 SDK. It builds and tests on Linux and Windows.
 
 ```
 dotnet restore
