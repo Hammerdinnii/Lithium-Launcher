@@ -35,6 +35,7 @@ public sealed partial class PlayViewModel : ObservableObject
     private string? _launchError;
     private bool _isLaunching;
     private bool _isRunning;
+    private bool _isVrMissing;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusLabel), nameof(StatusMessage), nameof(IsOnline), nameof(IsTroubled), nameof(PlayersText), nameof(PlayersCaption))]
@@ -62,14 +63,18 @@ public sealed partial class PlayViewModel : ObservableObject
     private bool _showModes;
 
     [ObservableProperty]
+    private bool _showVrHint;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGameProblem), nameof(GameProblemTitle), nameof(GameProblemMessage))]
     private GameProblem? _gameProblem;
 
-    public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, Action openDetails)
+    public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, NoticesViewModel notices, Action openDetails)
     {
         _services = services;
         _setup = setup;
         Support = support;
+        Notices = notices;
         _openDetails = openDetails;
         setup.Inspected += (_, report) =>
         {
@@ -82,6 +87,7 @@ public sealed partial class PlayViewModel : ObservableObject
             OnPropertyChanged(nameof(IsScreenMode));
             OnPropertyChanged(nameof(IsVrMode));
             Refresh();
+            _ = CheckVrAsync();
         };
         Refresh();
     }
@@ -101,6 +107,10 @@ public sealed partial class PlayViewModel : ObservableObject
     public string BuildLabel => $"Build {_services.Manifest.Game.Label}";
 
     public SupportViewModel Support { get; }
+
+    public NoticesViewModel Notices { get; }
+
+    public string VrHint => "No VR software was found on this PC. Install SteamVR or the Meta Quest Link app first. You can still start in VR, or play on your screen.";
 
     public bool HasGameProblem => GameProblem is not null;
 
@@ -187,7 +197,7 @@ public sealed partial class PlayViewModel : ObservableObject
         try
         {
             var status = _services.Status.GetStatusAsync(_services.Config.ServerUrl, _polling.Token);
-            await Task.WhenAll(status, _services.RefreshRemoteConfigAsync(_polling.Token));
+            await Task.WhenAll(status, _services.RefreshRemoteConfigAsync(_polling.Token), CheckVrAsync());
             Status = await status;
             Refresh();
         }
@@ -282,6 +292,7 @@ public sealed partial class PlayViewModel : ObservableObject
     {
         Stage = FindStage();
         ShowModes = _report?.IsInstalled == true && Stage != PlayStage.Installing;
+        ShowVrHint = ShowModes && IsVrMode && _isVrMissing && Stage != PlayStage.Playing;
         PrimaryLabel = Stage switch
         {
             PlayStage.Install when _report?.Quarantine is not null => QuarantineReport.RepairLabel,
@@ -361,12 +372,30 @@ public sealed partial class PlayViewModel : ObservableObject
             : $"{SetupInspector.MultiplayerPending} Play unlocks by itself as soon as it is ready.";
     }
 
+    [RelayCommand]
+    private void SwitchToScreen() => SelectMode(true, LaunchMode.Screen);
+
     private void SelectMode(bool selected, LaunchMode mode)
     {
-        if (selected && _services.Config.LaunchMode != mode)
+        if (!selected || _services.Config.LaunchMode == mode)
+        {
+            return;
+        }
+
+        try
         {
             _services.SaveOverrides(_services.Overrides with { LaunchMode = mode });
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _services.Log.Error("the play mode could not be saved", exception);
+        }
+    }
+
+    private async Task CheckVrAsync()
+    {
+        _isVrMissing = IsVrMode && await Task.Run(_services.VrRuntimes.IsInstalled) == false;
+        Refresh();
     }
 
     private async Task PollAsync()

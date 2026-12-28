@@ -67,7 +67,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private int _inspections;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(CancelCommand), nameof(ResetCommand), nameof(ConfirmResetCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -84,6 +84,15 @@ public sealed partial class SetupViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMissingFiles))]
     private string? _missingFiles;
+
+    [ObservableProperty]
+    private string? _resetNotice;
+
+    [ObservableProperty]
+    private bool _isConfirmingReset;
+
+    [ObservableProperty]
+    private string _resetFolder = "";
 
     [ObservableProperty]
     private InstallActivity _activity;
@@ -183,10 +192,35 @@ public sealed partial class SetupViewModel : ObservableObject
         SteamPrompt.Close();
     }
 
+    [RelayCommand(CanExecute = nameof(CanStart))]
+    private void Reset()
+    {
+        ResetFolder = _services.Config.InstallDirectory;
+        ResetNotice = _services.GameFolder.FindRefusal(ResetFolder);
+        IsConfirmingReset = ResetNotice is null;
+    }
+
+    [RelayCommand]
+    private void CancelReset() => IsConfirmingReset = false;
+
+    [RelayCommand(CanExecute = nameof(CanStart))]
+    private Task ConfirmResetAsync()
+    {
+        if (!IsConfirmingReset || ResetFolder != _services.Config.InstallDirectory)
+        {
+            IsConfirmingReset = false;
+            return Task.CompletedTask;
+        }
+
+        IsConfirmingReset = false;
+        return RunAsync(verifyEverything: false, folderToDelete: ResetFolder);
+    }
+
     private bool CanStart() => !IsBusy;
 
-    private async Task RunAsync(bool verifyEverything)
+    private async Task RunAsync(bool verifyEverything, string? folderToDelete = null)
     {
+        ResetNotice = null;
         _inspections++;
         Failure = null;
         TechnicalDetails = null;
@@ -201,12 +235,31 @@ public sealed partial class SetupViewModel : ObservableObject
 
         try
         {
-            await RunPipelineAsync(verifyEverything);
+            if (folderToDelete is null || await DeleteGameFolderAsync(folderToDelete))
+            {
+                await RunPipelineAsync(verifyEverything);
+            }
+
             await ReadReportAsync();
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task<bool> DeleteGameFolderAsync(string folder)
+    {
+        try
+        {
+            var leftover = await Task.Run(() => _services.GameFolder.Delete(folder));
+            ResetNotice = leftover is null ? null : $"Some old files could not be deleted. You can delete this folder yourself: {leftover}";
+            return true;
+        }
+        catch (LauncherException exception)
+        {
+            ResetNotice = exception.Message;
+            return false;
         }
     }
 

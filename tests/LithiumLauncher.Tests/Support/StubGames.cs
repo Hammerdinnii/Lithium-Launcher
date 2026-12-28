@@ -52,3 +52,22 @@ public sealed class StubRegistry : IRegistryReader
         return this;
     }
 }
+
+public sealed class StubShortcuts : IShortcutWriter
+{
+    public string? Path { get; private set; }
+
+    public string? Target { get; private set; }
+
+    public Exception? Refusal { get; set; }
+
+    public void Write(string shortcutPath, string targetPath, string description)
+    {
+        if (Refusal is not null)
+        {
+            throw Refusal;
+        }
+
+        (Path, Target) = (shortcutPath, targetPath);
+    }
+}

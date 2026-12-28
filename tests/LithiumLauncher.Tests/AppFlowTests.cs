@@ -172,4 +172,159 @@ public sealed class AppFlowTests(HeadlessApp app)
         Assert.True(harness.Main.Play.HasProblem);
         Assert.Contains(expected, harness.Main.Play.Hint, StringComparison.OrdinalIgnoreCase);
     });
+
+    [Fact]
+    public Task VrHintWarnsButNeverBlocks() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        var play = harness.Main.Play;
+        Assert.False(play.ShowVrHint);
+
+        play.IsVrMode = true;
+        await AppHarness.WaitForAsync(() => play.ShowVrHint);
+        await AppHarness.WaitForAsync(() => play.IsReady);
+
+        Assert.True(play.PrimaryCommand.CanExecute(null));
+        Assert.Contains("No VR software was found", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("play-vr-hint");
+
+        play.SwitchToScreenCommand.Execute(null);
+        await AppHarness.WaitForAsync(() => !play.ShowVrHint);
+        Assert.True(play.IsScreenMode);
+        Assert.DoesNotContain("No VR software was found", harness.VisibleText, StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task VrHintGoesAwayOnceVrSoftwareIsInstalled() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        harness.Main.Play.IsVrMode = true;
+        await AppHarness.WaitForAsync(() => harness.Main.Play.ShowVrHint);
+
+        harness.Workspace.Write("programs/Oculus/Support/oculus-runtime/OVRServer_x64.exe", "x");
+        await harness.Main.Play.RefreshStatusAsync();
+
+        Assert.False(harness.Main.Play.ShowVrHint);
+        Assert.True(harness.Main.Play.IsVrMode);
+    });
+
+    [Fact]
+    public Task AnnouncementStaysAwayAfterDismissing() => app.RunAsync(async () =>
+    {
+        const string Config = "{\"readyForPlay\":false,\"announcement\":\"Double XP this weekend. Join us on Saturday at 20:00.\"}";
+        using var harness = AppHarness.ForPlayer(Config);
+        await harness.StartAsync();
+        var notices = harness.Main.Play.Notices;
+
+        Assert.Contains("Double XP this weekend.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("play-announcement");
+        notices.DismissAnnouncementCommand.Execute(null);
+        Assert.DoesNotContain("Double XP", harness.VisibleText, StringComparison.Ordinal);
+
+        await harness.Main.Play.RefreshStatusAsync();
+        Assert.False(notices.HasAnnouncement);
+
+        harness.SetRemoteConfig("{\"readyForPlay\":false,\"announcement\":\"A new quest is out.\"}");
+        await harness.Main.Play.RefreshStatusAsync();
+        Assert.Contains("A new quest is out.", harness.VisibleText, StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task UpdateNoticeLinksToGitHubOnlyInPublicReleases(bool publicRelease) => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(publicRelease: publicRelease, remoteConfig: "{\"readyForPlay\":false,\"latestLauncherVersion\":\"0.2.0\"}");
+        await harness.StartAsync();
+        var notices = harness.Main.Play.Notices;
+
+        Assert.Contains("Version 0.2.0 of the launcher is ready. You have 0.1.0.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture(publicRelease ? "play-update-public" : "play-update-private");
+        notices.DownloadUpdateCommand.Execute(null);
+
+        Assert.Equal(publicRelease ? "https://github.com/Hammerdinnii/Lithium-Launcher/releases/latest" : null, harness.Shell.Opened?.ToString());
+        Assert.Equal(!publicRelease, harness.VisibleText.Contains("Ask the person who gave you this launcher", StringComparison.Ordinal));
+        notices.DismissUpdateCommand.Execute(null);
+        Assert.False(notices.HasUpdate);
+    });
+
+    [Fact]
+    public Task RequiredUpdateCannotBeDismissed() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(remoteConfig: "{\"readyForPlay\":false,\"minLauncherVersion\":\"0.2.0\"}");
+        await harness.StartAsync();
+        var notices = harness.Main.Play.Notices;
+
+        notices.DismissUpdateCommand.Execute(null);
+
+        Assert.True(notices.HasUpdate);
+        Assert.False(notices.CanDismissUpdate);
+        Assert.Contains("too old for the LithiumRR server", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("play-update-required");
+    });
+
+    [Fact]
+    public Task DesktopShortcutPointsAtTheLauncher() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness();
+        await harness.StartAsync();
+        harness.Open(harness.Main.Settings);
+
+        harness.Main.Settings.CreateShortcutCommand.Execute(null);
+
+        Assert.Equal(Path.Combine(harness.DesktopDirectory, "LithiumRR Launcher.lnk"), harness.Shortcuts.Path);
+        Assert.EndsWith("LithiumRR-Launcher.exe", harness.Shortcuts.Target, StringComparison.Ordinal);
+        Assert.Contains("The shortcut is on your desktop.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("settings-shortcut");
+
+        harness.Shortcuts.Refusal = new UnauthorizedAccessException();
+        harness.Main.Settings.CreateShortcutCommand.Execute(null);
+        Assert.True(harness.Main.Settings.ShortcutFailed);
+    });
+
+    [Fact]
+    public Task CleanReinstallAsksFirstAndThenStartsOver() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig, gameInstalled: true);
+        await harness.InstallAsync();
+        var setup = harness.Main.Setup;
+        var folder = harness.Workspace.Paths.DefaultInstallDirectory;
+        harness.Open(setup);
+        harness.Capture("details-start-over");
+
+        setup.ResetCommand.Execute(null);
+        Assert.Contains("Delete the game folder and start over?", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("reset-confirm");
+        setup.CancelResetCommand.Execute(null);
+        await setup.ConfirmResetCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(Path.Combine(folder, "winhttp.dll")));
+
+        setup.ResetCommand.Execute(null);
+        var running = setup.ConfirmResetCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => harness.Main.SteamPrompt.IsAskingCredentials);
+        Assert.Empty(Directory.GetFileSystemEntries(folder));
+        harness.Main.SteamPrompt.DismissCommand.Execute(null);
+        await running;
+
+        Assert.Equal(PlayStage.Install, harness.Main.Play.Stage);
+        Assert.Equal("Install LithiumRR", harness.Main.Play.PrimaryLabel);
+    });
+
+    [Fact]
+    public Task CleanReinstallRefusesAFolderTheLauncherDidNotCreate() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        harness.Open(harness.Main.Setup);
+
+        harness.Main.Setup.ResetCommand.Execute(null);
+
+        Assert.False(harness.Main.Setup.IsConfirmingReset);
+        Assert.Contains(GameFolderReset.NotOurs, harness.VisibleText, StringComparison.Ordinal);
+        await harness.Main.Setup.ConfirmResetCommand.ExecuteAsync(null);
+        Assert.True(harness.Main.Play.IsReady);
+        Assert.True(File.Exists(Path.Combine(harness.Workspace.GameDirectory, "winhttp.dll")));
+    });
 }

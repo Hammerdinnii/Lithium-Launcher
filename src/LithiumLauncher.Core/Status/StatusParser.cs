@@ -94,7 +94,7 @@ public static class StatusParser
     {
         foreach (var property in element.EnumerateObject())
         {
-            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ReadName(property), name, StringComparison.OrdinalIgnoreCase))
             {
                 return property.Value;
             }
@@ -103,8 +103,20 @@ public static class StatusParser
         return null;
     }
 
+    private static string? ReadName(JsonProperty property)
+    {
+        try
+        {
+            return property.Name;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private static string? ReadText(JsonElement element, string name) =>
-        Find(element, name) is { ValueKind: JsonValueKind.String } value ? Clean(value.GetString()) : null;
+        Find(element, name) is { } value ? Clean(PlainText.Read(value)) : null;
 
     private static int? ReadCount(JsonElement element, string name) =>
         Find(element, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var number) && number >= 0
@@ -122,7 +134,7 @@ public static class StatusParser
         }
 
         var lines = values.EnumerateArray()
-            .Select(value => value.ValueKind == JsonValueKind.String ? Clean(value.GetString()) : null)
+            .Select(value => Clean(PlainText.Read(value)))
             .OfType<string>()
             .Take(MaxChallengeGoals)
             .ToList();
@@ -135,14 +147,5 @@ public static class StatusParser
             ? date
             : null;
 
-    private static string? Clean(string? text)
-    {
-        var visible = string.Concat((text ?? "").Select(character => char.IsControl(character) ? ' ' : character)).Trim();
-        if (visible.Length == 0)
-        {
-            return null;
-        }
-
-        return visible.Length <= MaxTextLength ? visible : visible[..(MaxTextLength - 1)] + "…";
-    }
+    private static string? Clean(string? text) => PlainText.Clean(text, MaxTextLength);
 }

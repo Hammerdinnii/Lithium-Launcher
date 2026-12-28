@@ -35,9 +35,10 @@ public sealed class RemoteConfigSource(HttpClient httpClient, AppPaths paths, IL
             return null;
         }
 
-        if (LoadCached(serverUrl) != config)
+        var lasting = config with { Announcement = null };
+        if (LoadCached(serverUrl) != lasting)
         {
-            SaveCache(address, config);
+            SaveCache(address, lasting);
         }
 
         return config;

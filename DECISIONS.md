@@ -156,3 +156,30 @@ The causes are ordered from most to least certain: missing files, then the log, 
 A Windows account called "User" used to make the check withhold every line that contained that word. The replacement text itself is now skipped, so those lines survive.
 
 After the removal, the whole bundle is checked again. If a second pass would still change anything, no file is written.
+
+## 27. Looking for VR software
+
+When VR is selected, the launcher looks for an active OpenXR runtime, SteamVR, and the Meta Quest Link app. It reads the registry and checks that the program file really exists, because uninstallers leave entries behind. If it finds nothing, it shows a hint with a **Switch to Screen** button. **Play** stays available, because other VR software may exist that the launcher does not know.
+
+The check runs again every 30 seconds while VR is selected, so the hint goes away by itself.
+
+## 28. Announcements and versions from the server
+
+The fields are described in `docs/launcher-config.md`. Text from the server is shown as plain text without links, and hidden control characters are removed. The launcher remembers dismissed messages as checksums in `dismissed-notices.json`, not as text.
+
+An old launcher is told so but not locked out. A typing mistake in `minLauncherVersion` would otherwise lock out every player at once.
+
+The launcher never downloads or installs an update by itself. Players should be able to check a new file first, as the README explains.
+
+## 29. Deleting the game folder
+
+A clean reinstall deletes a folder only when all of this is true:
+
+- The normal folder rules allow it: no whole drive, no Windows folder, no Steam library.
+- It is not a link to another folder.
+- It does not contain the player's personal folders, the launcher's own data, or the launcher itself.
+- It is the launcher's default folder, or `.lithium-launcher.json` in it says that the launcher created it at exactly this path. A receipt copied into another folder does not count.
+
+A game folder that existed before is therefore never deleted, even when the launcher installed files into it.
+
+The folder is renamed first and then deleted. If the game or another program still has a file open, the rename fails and nothing is lost. Links inside the folder are removed without following them.

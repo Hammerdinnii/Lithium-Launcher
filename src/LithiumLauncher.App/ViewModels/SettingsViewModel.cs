@@ -41,6 +41,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string? _notice;
 
+    [ObservableProperty]
+    private string? _shortcutResult;
+
+    [ObservableProperty]
+    private bool _shortcutFailed;
+
     public SettingsViewModel(AppServices services, IShell shell, SupportViewModel support)
     {
         _services = services;
@@ -102,6 +108,23 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Notice = null;
             Error = "The game folder does not exist yet. Install LithiumRR on the Play page first.";
+        }
+    }
+
+    [RelayCommand]
+    private void CreateShortcut()
+    {
+        try
+        {
+            _services.CreateDesktopShortcut();
+            ShortcutFailed = false;
+            ShortcutResult = "The shortcut is on your desktop. If you move the launcher file, create it again.";
+        }
+        catch (Exception exception) when (exception is LauncherException or IOException or UnauthorizedAccessException)
+        {
+            _services.Log.Error("the desktop shortcut could not be created", exception);
+            ShortcutFailed = true;
+            ShortcutResult = exception is LauncherException ? exception.Message : "The shortcut could not be saved to your desktop.";
         }
     }
 

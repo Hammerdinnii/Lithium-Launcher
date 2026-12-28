@@ -91,6 +91,9 @@
     <Setter Property="BorderBrush" Value="#5E4A1F" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
+  <Style Selector="Border.bar">
+    <Setter Property="Padding" Value="20,12" />
+  </Style>
   <Style Selector="Border.well">
     <Setter Property="Background" Value="{StaticResource Canvas}" />
     <Setter Property="CornerRadius" Value="6" />

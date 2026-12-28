@@ -8,6 +8,7 @@
 | 4. Zero-configuration play | Done |
 | 5. Checks before installing and plain-English recovery | Done |
 | 6. Crash watcher and support bundle audit | Done |
+| 7. VR hint, announcements, shortcut, and clean reinstall | Done |
 
 ## Milestone 1
 
@@ -63,12 +64,6 @@ On 28 December 2026, on Windows 11, against the live server:
 - Libraries that disappear after an install are named and put back with one click.
 - 361 tests.
 
-## Not tested yet
-
-- A real Steam download and a real game launch. Both need a Windows PC and a Steam account that owns the game.
-- The Windows `.exe` on Windows. The first CI run covers this once GitHub Actions can start jobs.
-- The release workflow on GitHub. Its scripts were run here one by one.
-
 ## Milestone 6
 
 - The launcher watches the running game and explains fast crashes and fatal log lines on the Play page.
@@ -77,3 +72,20 @@ On 28 December 2026, on Windows 11, against the live server:
 - Steam names, the server address, web-encoded folder names, and company names in OneDrive folders are now removed too.
 - The game itself was not started for this. Tests use a stand-in process and log lines in the format of the pinned BepInEx build.
 - 444 tests.
+
+## Milestone 7
+
+- A hint when VR is selected and no VR software is found. It never blocks Play.
+- Announcements and update notices from `/launcher/config.json`. All new fields are optional.
+- Update links appear only in public releases.
+- **Create Desktop Shortcut** in Settings.
+- **Reset / Clean Reinstall Game Files** on Repair & Details, with a confirmation that shows the exact folder.
+- Broken text in an answer from the server can no longer stop the status check.
+- 509 tests.
+
+## Not tested yet
+
+- A complete Steam download inside the launcher.
+- VR with a headset.
+- The Windows `.exe` built from Milestones 5 to 7, on a real Windows PC.
+- GitHub Actions. The jobs cannot start while the account's budget for private repositories is used up. The scripts in the release workflow were run one by one instead.
