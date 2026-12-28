@@ -69,15 +69,19 @@ public sealed class AppHarness : IDisposable
         var (manifest, http) = TestComponents.CreateCatalog();
         if (online)
         {
-            http.Json($"{Server}/status", """
+            http.Json($"{Server}/status.json", """
                 {
-                  "online": true,
-                  "playersOnline": 128,
-                  "message": "Double tokens in Quests all weekend.",
-                  "weeklyChallenge": {
-                    "title": "Golden Trophy",
-                    "description": "Finish The Quest for the Golden Trophy with a full party of four.",
-                    "reward": "500 tokens",
+                  "status": "ok",
+                  "summary": "All 3 checks passed",
+                  "players": { "online": 128, "registered": 900 },
+                  "weekly": {
+                    "theme": "Golden Trophy",
+                    "challenges": [
+                      "Complete The Quest for the Golden Trophy",
+                      "Defeat 25 enemies in The Quest for the Golden Trophy",
+                      "Complete 2 games in The Quest for the Golden Trophy"
+                    ],
+                    "reward": "Maker Pen (Gold)",
                     "endsAt": "2099-01-04T00:00:00Z"
                   }
                 }
