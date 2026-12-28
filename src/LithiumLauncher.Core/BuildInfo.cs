@@ -9,6 +9,10 @@ public static class BuildInfo
 
     public static string RepositoryUrl => $"https://github.com/{RepositorySlug}";
 
+    public static bool IsPublicRelease { get; } = typeof(BuildInfo).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(attribute => attribute.Key == "PublicRelease" && string.Equals(attribute.Value, "true", StringComparison.OrdinalIgnoreCase));
+
     public static string Version
     {
         get

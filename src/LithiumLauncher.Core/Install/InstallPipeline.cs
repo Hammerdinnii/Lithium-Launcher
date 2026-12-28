@@ -204,7 +204,7 @@ public sealed class InstallPipeline(
         var unityLibraries = inspector.FindUnityLibraries(install, out var unityVersion)
             ?? throw new LauncherException(unityVersion is null
                 ? "The game's Unity version could not be read, so BepInEx cannot be set up safely."
-                : $"This launcher has no pinned checksum for the Unity {unityVersion} reference libraries, so BepInEx was not set up. Update the launcher or report this on GitHub.");
+                : $"This launcher has no pinned checksum for the Unity {unityVersion} reference libraries, so BepInEx was not set up. Update the launcher or ask for help on Discord.");
 
         await EnsureArchiveAsync(context, manifest.BepInEx).ConfigureAwait(false);
         await EnsureArchiveAsync(context, unityLibraries).ConfigureAwait(false);

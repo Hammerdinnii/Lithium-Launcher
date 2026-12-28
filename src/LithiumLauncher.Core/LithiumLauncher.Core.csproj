@@ -1,7 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ServerDefaultsName>server-defaults.json</ServerDefaultsName>
+    <ServerDefaultsName Condition="Exists('../../manifests/server-defaults.local.json')">server-defaults.local.json</ServerDefaultsName>
+  </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../manifests/components.json" LogicalName="components.json" />
-    <EmbeddedResource Include="../../manifests/server-defaults.json" LogicalName="server-defaults.json" />
+    <EmbeddedResource Include="../../manifests/$(ServerDefaultsName)" LogicalName="server-defaults.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="PublicRelease" Value="$(PublicRelease)" />
+    <AssemblyMetadata Include="ServerDefaults" Value="$(ServerDefaultsName)" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LithiumLauncher.Tests" />

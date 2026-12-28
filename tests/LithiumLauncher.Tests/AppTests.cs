@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.VisualTree;
 using LithiumLauncher.App.ViewModels;
+using LithiumLauncher.Core;
 using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Tests.Support;
@@ -152,9 +154,35 @@ public sealed class AppTests(HeadlessApp app)
     });
 
     [Fact]
+    public void OrdinaryBuildsAreNotMarkedAsPublicReleases() => Assert.False(BuildInfo.IsPublicRelease);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task TrustPageOnlyPointsToGitHubInPublicReleases(bool publicRelease) => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(publicRelease: publicRelease);
+        await harness.StartAsync();
+        harness.Main.SelectedPage = harness.Main.Pages[3];
+        await AppHarness.WaitForAsync(() => harness.Main.Trust.LauncherSha256.Length == 64);
+        harness.Capture(publicRelease ? "trust-public" : "trust-private");
+
+        var text = string.Join('\n', harness.Window.GetVisualDescendants()
+            .OfType<TextBlock>()
+            .Where(block => block.IsEffectivelyVisible)
+            .Select(block => block.Text));
+
+        Assert.Equal(!publicRelease, text.Contains("This is a private test build", StringComparison.Ordinal));
+        Assert.Equal(publicRelease, text.Contains("GitHub", StringComparison.Ordinal));
+        Assert.Equal(publicRelease, text.Contains("gh attestation verify", StringComparison.Ordinal));
+        Assert.Equal(publicRelease, text.Contains(BuildInfo.RepositorySlug, StringComparison.Ordinal));
+        Assert.Contains(harness.Main.Trust.LauncherSha256, text, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public Task AttestationCommandIsCopied() => app.RunAsync(async () =>
     {
-        using var harness = new AppHarness();
+        using var harness = new AppHarness(publicRelease: true);
         await harness.StartAsync();
 
         await harness.Main.Trust.CopyCommandCommand.ExecuteAsync(null);

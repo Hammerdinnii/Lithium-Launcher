@@ -42,6 +42,8 @@ public sealed class AppServices
 
     public event EventHandler? ConfigChanged;
 
+    public bool IsPublicRelease { get; init; } = BuildInfo.IsPublicRelease;
+
     public ComponentManifest Manifest { get; }
 
     public LauncherConfig Config { get; private set; }

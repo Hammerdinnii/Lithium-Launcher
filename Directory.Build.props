@@ -8,6 +8,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Deterministic>true</Deterministic>
     <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <PublicRelease Condition="'$(PublicRelease)' == ''">false</PublicRelease>
     <Company>LithiumRR</Company>
     <Product>LithiumRR Launcher</Product>
     <Copyright>Copyright (c) 2026 Hammerdinnii</Copyright>

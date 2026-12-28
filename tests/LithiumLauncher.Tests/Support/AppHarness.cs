@@ -64,7 +64,7 @@ public sealed class AppHarness : IDisposable
 {
     private const string Server = "https://play.lithium.test";
 
-    public AppHarness(bool configured = true, bool online = true, bool gameInstalled = false)
+    public AppHarness(bool configured = true, bool online = true, bool gameInstalled = false, bool publicRelease = false)
     {
         var (manifest, http) = TestComponents.CreateCatalog();
         if (online)
@@ -89,7 +89,10 @@ public sealed class AppHarness : IDisposable
             SyntheticGame.Write(Workspace.GameDirectory);
         }
 
-        Services = new AppServices(Workspace.Paths, manifest, ServerDefaults.Empty, http.CreateClient(), http.CreateClient());
+        Services = new AppServices(Workspace.Paths, manifest, ServerDefaults.Empty, http.CreateClient(), http.CreateClient())
+        {
+            IsPublicRelease = publicRelease
+        };
         if (configured)
         {
             Services.SaveConfig(TestComponents.Config(Workspace.GameDirectory));

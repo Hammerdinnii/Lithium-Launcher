@@ -7,7 +7,7 @@
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel Spacing="4">
         <TextBlock Classes="title" Text="Verify Trust" />
-        <TextBlock Classes="muted" MaxWidth="600" HorizontalAlignment="Left" Text="Check for yourself that this launcher came from the public source code, and that nothing it installed has been changed." />
+        <TextBlock Classes="muted" MaxWidth="600" HorizontalAlignment="Left" Text="{Binding Introduction}" />
       </StackPanel>
       <Button Grid.Column="1" Content="Check again" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
     </Grid>
@@ -23,9 +23,13 @@
             </Border>
             <Button Grid.Column="1" Content="Copy SHA-256" Command="{Binding CopyLauncherHashCommand}" />
           </Grid>
-          <TextBlock Classes="muted" Text="It should match SHA256SUMS.txt on the GitHub release page." />
+          <TextBlock Classes="muted" Text="{Binding HashAdvice}" />
         </StackPanel>
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="6" IsVisible="{Binding !IsPublicRelease}">
+          <TextBlock Text="This is a private test build" FontWeight="Medium" />
+          <TextBlock Classes="muted" Text="Only use it if you got it directly from the LithiumRR team. It has no public release page or proof of where it was built. Both come with the first public release. The component checks below work as normal." />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsPublicRelease}">
           <TextBlock Text="Prove where it was built" FontWeight="Medium" />
           <TextBlock Classes="muted" Text="Install the GitHub CLI and sign in once with gh auth login. Then open a terminal in your download folder and run this command. A tampered launcher could show a false result here, so run the check yourself." />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -36,7 +40,7 @@
           </Grid>
           <TextBlock Classes="muted" Text="“Verification succeeded” means GitHub built this exact file from the public repository." />
         </StackPanel>
-        <Button Content="View source on GitHub" Command="{Binding OpenRepositoryCommand}" />
+        <Button Content="View source on GitHub" Command="{Binding OpenRepositoryCommand}" IsVisible="{Binding IsPublicRelease}" />
       </StackPanel>
     </Border>
 

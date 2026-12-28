@@ -69,28 +69,45 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 ## For the server owner
 
-### Set the defaults players get
+### Set the server address and Photon App IDs
 
-Edit [`manifests/server-defaults.json`](manifests/server-defaults.json) on GitHub with the pencil button:
+Keep these out of Git. Leave [`manifests/server-defaults.json`](manifests/server-defaults.json) empty and add them as repository secrets instead: **Settings**, then **Secrets and variables**, then **Actions**, then **New repository secret**.
 
-```json
-{
-  "serverUrl": "https://play.your-server.com",
-  "photon": {
-    "realtimeAppId": "00000000-0000-0000-0000-000000000000",
-    "voiceAppId": "00000000-0000-0000-0000-000000000000",
-    "chatAppId": "00000000-0000-0000-0000-000000000000"
-  }
-}
-```
+| Secret | Example |
+| --- | --- |
+| `LITHIUM_SERVER_URL` | `https://play.your-server.com` |
+| `PHOTON_REALTIME_APP_ID` | `00000000-0000-0000-0000-000000000000` |
+| `PHOTON_VOICE_APP_ID` | `00000000-0000-0000-0000-000000000000` |
+| `PHOTON_CHAT_APP_ID` | `00000000-0000-0000-0000-000000000000` |
 
-Every player can read these values, as with any game client. Never put a Photon secret key here. Until they are filled in, players must enter them in **Settings**.
+The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Without these secrets, players enter the values in **Settings**.
 
 The server must answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
 
-### Release a new version from the browser
+### Test while the repository is private
 
-The repository must be **public**. Free build attestations do not work on private repositories, and the release stops with a clear message if it is private. GitHub Actions is also free on public repositories, while private ones use a paid budget.
+**Build a test `.exe` on your Windows PC.** This uses no GitHub Actions minutes. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), open PowerShell in the repository folder, and run:
+
+```powershell
+dotnet publish src/LithiumLauncher.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+```
+
+The result is `publish\LithiumRR-Launcher.exe`.
+
+To build in your own server address and Photon App IDs, first copy `manifests/server-defaults.json` to `manifests/server-defaults.local.json` and fill in the copy. Git ignores the copy, and the build uses it when it exists.
+
+**Or build it on GitHub.** The release workflow also works on a private repository, using your paid Actions minutes. It skips the build attestation and marks the release as a private pre-release. Use a test version such as `v0.1.0-test.1`, so that `v0.1.0` is still free for launch.
+
+Test builds say so on the **Verify Trust** page and show no GitHub links.
+
+### Go public
+
+1. Delete any private test releases and their tags. They have no attestation.
+2. Check **Actions** and delete runs you do not want people to see. Old logs become public too.
+3. Make the repository public: **Settings**, then **General**, then **Danger Zone**.
+4. Release `v0.1.0` as described below. Attestations and the public Verify Trust page turn on by themselves.
+
+### Release a new version from the browser
 
 1. Open **Actions**, then **Release**, then **Run workflow**.
 2. Enter a version such as `v0.1.0` and click **Run workflow**.

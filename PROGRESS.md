@@ -31,10 +31,11 @@
 - README with player steps, verification commands, and browser-only release steps.
 - Both workflows pass `actionlint` and `shellcheck`.
 - BepInEx build 785 and 116 Unity library archives are pinned. Setup was run against the real downloads with a stand-in game folder: Unity 2019.4.40, 2020.3.33, and 2021.3.16 completed, and the unpinned 2022.3.5 stopped as intended.
-- 193 tests.
+- Private testing: attestations wait until the repository is public, test builds identify themselves, and server defaults come from secrets or an ignored local file.
+- 196 tests.
 
 ## Not tested yet
 
 - A real Steam download and a real game launch. Both need a Windows PC and a Steam account that owns the game.
 - The Windows `.exe` on Windows. The first CI run covers this once GitHub Actions can start jobs.
-- The release workflow itself. It needs the repository to be public.
+- The release workflow on GitHub. Its scripts were run here one by one.

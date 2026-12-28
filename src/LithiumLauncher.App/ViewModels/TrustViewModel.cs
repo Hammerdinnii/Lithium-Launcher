@@ -56,9 +56,21 @@ public sealed partial class TrustViewModel(AppServices services, IShell shell) :
 
     public ObservableCollection<ComponentTrustViewModel> Components { get; } = [];
 
+    public bool IsPublicRelease => services.IsPublicRelease;
+
+    public string Introduction => IsPublicRelease
+        ? "Check for yourself that this launcher came from the public source code, and that nothing it installed has been changed."
+        : "Check for yourself that nothing this launcher installed has been changed.";
+
+    public string HashAdvice => IsPublicRelease
+        ? "It should match SHA256SUMS.txt on the GitHub release page."
+        : "Compare it with the SHA-256 you were given with this file.";
+
     public string AttestationCommand => $"gh attestation verify {BuildInfo.ReleaseAssetName} --repo {BuildInfo.RepositorySlug}";
 
-    public string ReleaseName => $"{BuildInfo.ReleaseAssetName}, version {BuildInfo.Version}";
+    public string ReleaseName => IsPublicRelease
+        ? $"{BuildInfo.ReleaseAssetName}, version {BuildInfo.Version}"
+        : $"LithiumRR Launcher, private test build {BuildInfo.Version}";
 
     [RelayCommand]
     private async Task RefreshAsync()

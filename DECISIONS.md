@@ -8,7 +8,7 @@ The work lives in `Hammerdinnii/Lithium-Launcher`. The brief said `LithiumRR-Lau
 
 ## 2. Default server address
 
-The real LithiumRR address was not provided. The launcher does not guess one, because someone else could register it. `manifests/server-defaults.json` holds the address and the Photon App IDs and starts empty. The owner edits it in GitHub's web UI. It is part of the attested source, so anyone can see what a release connects to. While it is empty, Play stays off and the launcher asks for an address.
+The real LithiumRR address was not provided. The launcher does not guess one, because someone else could register it. Release builds take the address from repository secrets, as section 19 explains. Without them, players enter it in Settings, and setup says clearly that it is missing.
 
 A player's settings file stores only values they changed. If the official address moves, a new release reaches everyone who never overrode it.
 
@@ -73,10 +73,10 @@ Near-black neutral surfaces, one crimson accent taken from the colour of a lithi
 ## 14. Release workflow
 
 - The Windows job builds and tests with read-only access. A separate job holds the write permissions, checks the checksum, attests, and publishes. Code that runs during a build can therefore never publish a release.
-- `actions/attest-build-provenance@v2` is used as requested, although newer major versions exist.
-- The workflow runs the same `gh attestation verify` command that players run, before it publishes anything.
+- `actions/attest@v4` creates the build provenance. It replaced `actions/attest-build-provenance`.
+- On a public repository, the workflow runs the same `gh attestation verify` command that players run, before it publishes anything.
 - Published files are never overwritten. A repeated version stops with an error.
-- The release stops early on a private repository, because free attestations need a public one.
+- On a private repository, the attestation is skipped and the release is marked as a private pre-release. Section 18 explains this.
 
 ## 15. Windows checks in CI
 
@@ -91,3 +91,13 @@ The build server does not publish checksums. The pinned hash is the file as down
 ## 17. Unity library pins
 
 No public source confirms which Unity version build `20230414` uses. The launcher reads it from the player's own game files. `manifests/components.json` pins all 116 matching archives for Unity 2019.4.0 to 2019.4.40, 2020.3.0 to 2020.3.48, and 2021.3.0 to 2021.3.25. Any other version stops setup and names the version, so that its pin can be added.
+
+## 18. Private testing
+
+The repository is private until launch. The release workflow marks a build as public only when the repository is public at build time. Every other build, including local ones, calls itself a private test build on the Verify Trust page and shows no GitHub links or commands.
+
+The launcher does not ask GitHub whether the repository is public. A build made in private never gets an attestation, so it must keep saying so even after the repository opens.
+
+## 19. Server defaults stay out of Git
+
+The server address and Photon App IDs come from repository secrets, or from `manifests/server-defaults.local.json`, which Git ignores. The committed `manifests/server-defaults.json` stays empty. Secrets are used instead of variables because GitHub hides them in build logs, and those logs become public with the repository. The trade-off is that a release's default server address is not visible in the public source. Players can see it in Settings.
