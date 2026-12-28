@@ -1,4 +1,5 @@
 using FakeDepotDownloader;
+using LithiumLauncher.Core;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Tests.Support;
@@ -84,6 +85,16 @@ public sealed class SteamSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task PasswordSymbolsReachSteamUnchanged()
+    {
+        var everySymbol = string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(value => (char)value));
+
+        var result = await RunAsync(new StubSteam("symbols", everySymbol));
+
+        Assert.True(result.Succeeded, result.Failure);
+    }
+
+    [Fact]
     public async Task UnownedGameIsReportedEvenWhenTheToolExitsNormally()
     {
         var result = await RunAsync(new StubSteam("notowned", Password));
@@ -152,6 +163,15 @@ public sealed class SteamSessionTests : IDisposable
     [InlineData("quote\"name")]
     public void UnsafeAccountNamesAreRejected(string username) =>
         Assert.Throws<LithiumLauncher.Core.LauncherException>(() => new SteamCredentials(username, Password));
+
+    [Fact]
+    public void PasswordsSteamCannotAcceptAreExplained()
+    {
+        var exception = Assert.Throws<LauncherException>(() => new SteamCredentials("player_one", "p\u00e4ssw\u00f6rd"));
+
+        Assert.Contains("accents", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("p\u00e4ssw\u00f6rd", exception.Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void CredentialsNeverPrintThemselves()

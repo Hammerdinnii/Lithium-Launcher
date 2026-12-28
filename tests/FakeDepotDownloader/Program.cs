@@ -28,9 +28,17 @@ Console.Write("Connecting to Steam3...");
 Console.WriteLine(" Done!");
 Console.WriteLine($"Logging '{username}' into Steam3...");
 
-if (password != ExpectedPassword)
+var expected = username switch
+{
+    "symbols" => string.Concat(Enumerable.Range(' ', '~' - ' ' + 1).Select(value => (char)value)),
+    _ => ExpectedPassword
+};
+if (password != expected)
 {
     Console.Error.WriteLine($"Failed to authenticate with Steam: Authentication failed with result InvalidPassword. ({password})");
+    Thread.Sleep(50);
+    Console.WriteLine("Unable to get steam3 credentials.");
+    Console.WriteLine("Error: InitializeSteam failed");
     return 1;
 }
 

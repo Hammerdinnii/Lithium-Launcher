@@ -10,7 +10,23 @@ using LithiumLauncher.Core.Trust;
 
 namespace LithiumLauncher.Core.Install;
 
-public sealed record InstallProgress(SetupStep Step, SetupState State, string Message, double? Fraction = null);
+public enum InstallActivity
+{
+    Preparing,
+    SigningIn,
+    DownloadingGame,
+    CheckingGame,
+    AddingFiles,
+    Finishing
+}
+
+public sealed record InstallProgress(
+    SetupStep Step,
+    SetupState State,
+    string Message,
+    double? Fraction = null,
+    InstallActivity Activity = InstallActivity.Preparing,
+    double Overall = 0);
 
 public sealed record InstallResult(bool Succeeded, SetupStep? FailedStep, string Message);
 
@@ -52,7 +68,7 @@ public sealed class InstallPipeline(
                 context.Report("Checking…");
                 var message = await action(context).ConfigureAwait(false);
                 log.Info($"setup {step}: {message}");
-                progress?.Report(new InstallProgress(step, SetupState.Completed, message, 1));
+                context.Complete(message);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -89,7 +105,7 @@ public sealed class InstallPipeline(
     private InstallResult Fail(Context context, string message, Exception? cause = null)
     {
         log.Error($"setup {context.Step}: {message}", cause);
-        context.Progress?.Report(new InstallProgress(context.Step, SetupState.NeedsAttention, message));
+        context.Fail(message);
         return new InstallResult(false, context.Step, message);
     }
 
@@ -116,6 +132,7 @@ public sealed class InstallPipeline(
         var reason = "Sign in to Steam to download the game files you own.";
         if (install.IsValid)
         {
+            context.Enter(InstallActivity.CheckingGame, 0, 0.1);
             var report = await VerifyGameFilesAsync(context, directory).ConfigureAwait(false);
             if (report is { IsIntact: true })
             {
@@ -135,6 +152,7 @@ public sealed class InstallPipeline(
             throw new LauncherException($"The download finished, but the game folder is not complete. {install.Summary}");
         }
 
+        context.Enter(InstallActivity.CheckingGame, 0.8, 0.88);
         var check = await VerifyGameFilesAsync(context, directory).ConfigureAwait(false);
         if (check is not { IsIntact: true })
         {
@@ -156,6 +174,7 @@ public sealed class InstallPipeline(
         try
         {
             var tool = manifest.DepotDownloader;
+            context.Enter(InstallActivity.Preparing, 0, 0.02);
             await using (var archive = await OpenComponentAsync(context, tool).ConfigureAwait(false))
             {
                 await SafeZipExtractor.ExtractAsync(archive, session, cancellationToken: context.CancellationToken).ConfigureAwait(false);
@@ -167,11 +186,13 @@ public sealed class InstallPipeline(
                 File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             }
 
+            context.Enter(InstallActivity.SigningIn, 0.02, 0.02);
             context.Report("Waiting for Steam sign-in…");
             using var credentials = await context.Steam.RequestCredentialsAsync(reason, context.CancellationToken).ConfigureAwait(false)
                 ?? throw new LauncherException("Steam sign-in was cancelled.");
 
             Directory.CreateDirectory(context.Config.InstallDirectory);
+            context.Enter(InstallActivity.DownloadingGame, 0.03, 0.8);
             context.Report("Connecting to Steam…");
             var updates = new InlineProgress<DepotDownloadUpdate>(update =>
             {
@@ -206,8 +227,8 @@ public sealed class InstallPipeline(
                 ? "The game's Unity version could not be read, so BepInEx cannot be set up safely."
                 : $"This launcher has no pinned checksum for the Unity {unityVersion} reference libraries, so BepInEx was not set up. Update the launcher or ask for help on Discord.");
 
-        await EnsureArchiveAsync(context, manifest.BepInEx).ConfigureAwait(false);
-        await EnsureArchiveAsync(context, unityLibraries).ConfigureAwait(false);
+        await EnsureArchiveAsync(context, manifest.BepInEx, 0.88, 0.93).ConfigureAwait(false);
+        await EnsureArchiveAsync(context, unityLibraries, 0.93, 0.96).ConfigureAwait(false);
         await BepInExConfigFile.UpdateAsync(
             SetupInspector.GetBepInExConfigPath(directory),
             SetupInspector.OfflineUnityLibraries,
@@ -215,7 +236,7 @@ public sealed class InstallPipeline(
         return $"{manifest.BepInEx.DisplayName} {manifest.BepInEx.Version} is installed and verified.";
     }
 
-    private async Task EnsureArchiveAsync(Context context, ComponentDescriptor component)
+    private async Task EnsureArchiveAsync(Context context, ComponentDescriptor component, double start, double end)
     {
         var directory = context.Config.InstallDirectory;
         var trust = await components.InspectAsync(component, directory, context.CancellationToken).ConfigureAwait(false);
@@ -225,8 +246,11 @@ public sealed class InstallPipeline(
         }
 
         RequireGameClosed(_detector.Detect(directory));
+        var middle = (start + end) / 2;
+        context.Enter(InstallActivity.AddingFiles, start, middle);
         await using (var archive = await OpenComponentAsync(context, component).ConfigureAwait(false))
         {
+            context.Enter(InstallActivity.AddingFiles, middle, end);
             var fractions = new InlineProgress<double>(fraction => context.Report($"Installing {component.DisplayName}…", fraction));
             await SafeZipExtractor
                 .ExtractAsync(archive, component.GetInstallRoot(directory), fractions, cancellationToken: context.CancellationToken)
@@ -244,6 +268,7 @@ public sealed class InstallPipeline(
         if (!await ComponentVerifier.MatchesAsync(component, target, context.CancellationToken).ConfigureAwait(false))
         {
             RequireGameClosed(_detector.Detect(directory));
+            context.Enter(InstallActivity.AddingFiles, 0.96, 0.98);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             var temporary = target + ".tmp";
             await using (var source = await OpenComponentAsync(context, component).ConfigureAwait(false))
@@ -261,9 +286,10 @@ public sealed class InstallPipeline(
 
     private async Task<string> WriteConfigurationAsync(Context context)
     {
-        if (!context.Config.Photon.IsComplete)
+        context.Enter(InstallActivity.Finishing, 0.98, 0.99);
+        if (ServerUrlPolicy.Evaluate(context.Config.ServerUrl).IsUsable && !context.Config.Photon.IsComplete)
         {
-            throw new LauncherException("Add the three Photon App IDs in Settings, then run setup again.");
+            throw new LauncherException(SetupInspector.MultiplayerPending);
         }
 
         var path = Path.Combine(context.Config.InstallDirectory, manifest.Redirector.ConfigFile!);
@@ -275,6 +301,7 @@ public sealed class InstallPipeline(
 
     private async Task<string> ConfirmReadyAsync(Context context)
     {
+        context.Enter(InstallActivity.Finishing, 0.99, 1);
         var report = await inspector.InspectAsync(context.Config, context.CancellationToken).ConfigureAwait(false);
         return report.FirstProblem is { } problem
             ? throw new LauncherException(problem.Message)
@@ -328,19 +355,32 @@ public sealed class InstallPipeline(
         IProgress<InstallProgress>? progress,
         CancellationToken cancellationToken)
     {
+        private (InstallActivity Activity, double Start, double End) _stage;
+        private double _overall;
+
         public LauncherConfig Config { get; } = config;
 
         public bool VerifyEverything { get; } = verifyEverything;
 
         public ISteamInteraction Steam { get; } = steam;
 
-        public IProgress<InstallProgress>? Progress { get; } = progress;
-
         public CancellationToken CancellationToken { get; } = cancellationToken;
 
         public SetupStep Step { get; set; }
 
-        public void Report(string message, double? fraction = null) =>
-            Progress?.Report(new InstallProgress(Step, SetupState.Running, message, fraction));
+        public void Enter(InstallActivity activity, double start, double end) => _stage = (activity, start, end);
+
+        public void Report(string message, double? fraction = null) => Send(SetupState.Running, message, fraction);
+
+        public void Complete(string message) => Send(SetupState.Completed, message, 1);
+
+        public void Fail(string message) => Send(SetupState.NeedsAttention, message, null);
+
+        private void Send(SetupState state, string message, double? fraction)
+        {
+            var reached = _stage.Start + ((_stage.End - _stage.Start) * Math.Clamp(fraction ?? 0, 0, 1));
+            _overall = Math.Max(_overall, reached);
+            progress?.Report(new InstallProgress(Step, state, message, fraction, _stage.Activity, _overall));
+        }
     }
 }

@@ -18,8 +18,7 @@ public sealed record PhotonSettings
     public string ChatAppId { get; init; } = "";
 
     [JsonIgnore]
-    public bool IsComplete =>
-        Guid.TryParse(RealtimeAppId, out _) && Guid.TryParse(VoiceAppId, out _) && Guid.TryParse(ChatAppId, out _);
+    public bool IsComplete => IsAppId(RealtimeAppId) && IsAppId(VoiceAppId) && (ChatAppId.Length == 0 || IsAppId(ChatAppId));
 
     public IEnumerable<string> Values()
     {
@@ -27,6 +26,8 @@ public sealed record PhotonSettings
         yield return VoiceAppId;
         yield return ChatAppId;
     }
+
+    private static bool IsAppId(string value) => Guid.TryParse(value, out var id) && id != Guid.Empty;
 }
 
 public sealed record LauncherConfig

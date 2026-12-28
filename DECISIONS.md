@@ -8,7 +8,7 @@ The work lives in `Hammerdinnii/Lithium-Launcher`. The brief said `LithiumRR-Lau
 
 ## 2. Default server address
 
-The real LithiumRR address was not provided. The launcher does not guess one, because someone else could register it. Release builds take the address from repository secrets, as section 19 explains. Without them, players enter it in Settings, and setup says clearly that it is missing.
+The real LithiumRR address was not provided. The launcher does not guess one, because someone else could register it. Release builds take the address from repository secrets, as section 19 explains. Without them, players enter it in Settings, under Advanced, and the Play page says clearly that it is missing.
 
 A player's settings file stores only values they changed. If the official address moves, a new release reaches everyone who never overrode it.
 
@@ -101,3 +101,17 @@ The launcher does not ask GitHub whether the repository is public. A build made 
 ## 19. Server defaults stay out of Git
 
 The server address and Photon App IDs come from repository secrets, or from `manifests/server-defaults.local.json`, which Git ignores. The committed `manifests/server-defaults.json` stays empty. Secrets are used instead of variables because GitHub hides them in build logs, and those logs become public with the repository. The trade-off is that a release's default server address is not visible in the public source. Players can see it in Settings.
+
+## 20. Photon App IDs come from the server
+
+Players should not have to know what Photon is. The launcher reads `/launcher/config.json`, described in `docs/launcher-config.md`, and saves the last valid answer. A player's own value wins, then the server's answer, then the built-in values. A server that says it is not ready also beats the built-in values, because it knows best whether its multiplayer works.
+
+The launcher accepts an answer without a Chat App ID, because the game opens rooms without one. When a server is ready is for the server to decide.
+
+The player's settings file holds only what the player typed. The server's values are never copied into it, so they can change at any time.
+
+## 21. One button for players
+
+The Play page has one main button. It installs everything, then becomes Play. Installing does not wait for the server: everything except the connection settings is installed first, and the launcher writes those settings by itself when the server is ready.
+
+The five technical steps are on Repair & Details. The server address and Photon App IDs are under Advanced (Custom Server), which is closed by default and empty unless the player overrides something.

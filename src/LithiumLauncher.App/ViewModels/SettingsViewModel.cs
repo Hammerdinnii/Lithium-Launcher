@@ -32,6 +32,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _customLaunchFlags = "";
 
     [ObservableProperty]
+    private bool _isAdvancedOpen;
+
+    [ObservableProperty]
+    private bool _hasCustomServer;
+
+    [ObservableProperty]
     private string? _error;
 
     [ObservableProperty]
@@ -62,7 +68,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
-        Error = Validate();
+        var serverError = ValidateServer();
+        IsAdvancedOpen |= serverError is not null;
+        Error = serverError ?? ValidateGame();
         Notice = null;
         if (Error is not null)
         {
@@ -71,7 +79,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         try
         {
-            _services.SaveConfig(_services.Config with
+            _services.SaveOverrides(_services.Overrides with
             {
                 ServerUrl = ServerUrlPolicy.Evaluate(ServerUrl).Address is { } address ? ServerUrlPolicy.ToOrigin(address) : "",
                 InstallDirectory = InstallDirectory,
@@ -107,7 +115,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         else
         {
             Notice = null;
-            Error = "The game folder does not exist yet. Run setup first.";
+            Error = "The game folder does not exist yet. Install LithiumRR on the Play page first.";
         }
     }
 
@@ -134,16 +142,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    private string? Validate()
+    private string? ValidateServer()
     {
-        if (ServerUrlPolicy.Evaluate(ServerUrl).Error is { } serverError)
+        if (ServerUrlPolicy.Evaluate(ServerUrl).Error is { } addressError)
         {
-            return serverError;
-        }
-
-        if (InstallDirectoryPolicy.Validate(InstallDirectory) is { } folderError)
-        {
-            return folderError;
+            return addressError;
         }
 
         foreach (var (name, value) in new[] { ("Realtime", PhotonRealtime), ("Voice", PhotonVoice), ("Chat", PhotonChat) })
@@ -152,6 +155,16 @@ public sealed partial class SettingsViewModel : ObservableObject
             {
                 return $"The Photon {name} App ID is not valid. Copy it again from the Photon dashboard.";
             }
+        }
+
+        return null;
+    }
+
+    private string? ValidateGame()
+    {
+        if (InstallDirectoryPolicy.Validate(InstallDirectory) is { } folderError)
+        {
+            return folderError;
         }
 
         try
@@ -167,12 +180,13 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void Load()
     {
-        var config = _services.Config;
-        ServerUrl = config.ServerUrl;
-        InstallDirectory = config.InstallDirectory;
-        CustomLaunchFlags = config.CustomLaunchFlags;
-        PhotonRealtime = config.Photon.RealtimeAppId;
-        PhotonVoice = config.Photon.VoiceAppId;
-        PhotonChat = config.Photon.ChatAppId;
+        var overrides = _services.Overrides;
+        InstallDirectory = _services.Config.InstallDirectory;
+        CustomLaunchFlags = overrides.CustomLaunchFlags;
+        ServerUrl = overrides.ServerUrl;
+        PhotonRealtime = overrides.Photon.RealtimeAppId;
+        PhotonVoice = overrides.Photon.VoiceAppId;
+        PhotonChat = overrides.Photon.ChatAppId;
+        HasCustomServer = ServerUrl.Length > 0 || overrides.Photon.Values().Any(value => value.Length > 0);
     }
 }

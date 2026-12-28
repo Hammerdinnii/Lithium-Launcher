@@ -5,6 +5,7 @@
 | 1. Core engine, SHA-256 verifier, sanitized diagnostics | Done |
 | 2. Dark desktop UI | Done |
 | 3. Cloud build, checksums, attestations, README | Done |
+| 4. Zero-configuration play | Done |
 
 ## Milestone 1
 
@@ -32,7 +33,25 @@
 - Both workflows pass `actionlint` and `shellcheck`.
 - BepInEx build 785 and 116 Unity library archives are pinned. Setup was run against the real downloads with a stand-in game folder: Unity 2019.4.40, 2020.3.33, and 2021.3.16 completed, and the unpinned 2022.3.5 stopped as intended.
 - Private testing: attestations wait until the repository is public, test builds identify themselves, and server defaults come from secrets or an ignored local file.
-- 201 tests.
+- 201 tests at this point.
+
+## Milestone 4
+
+- Photon App IDs from `/launcher/config.json`, with a saved copy and a fixed order of fallbacks.
+- One button that installs everything behind one progress bar, then becomes Play.
+- Technical steps moved to Repair & Details. Server fields moved under Advanced (Custom Server).
+- 253 tests.
+
+### Tried with the real game
+
+On 28 December 2026, on Windows 11, against the live server:
+
+- Install turned into Play by itself, with BepInEx, the redirector, and the server's Photon App IDs in place.
+- Screen mode: sign-in, Dorm Room, Rec Center, Watch menu, Store, and Weekly Challenge worked. The game closed without a crash.
+- VR mode started and signed in. No headset was connected.
+- **Not tried:** the Steam download inside the launcher. Steam refused the account's sign-in, so the game files came from the Steam app's own download of the same build and were checked against Steam's checksums.
+- **Not tried:** VR in a headset.
+- The first start after switching servers showed "error code: name" and then "Login failed". The game had saved the old server's addresses and account. RETRY cleared both, and the next start signed in directly.
 
 ## Not tested yet
 

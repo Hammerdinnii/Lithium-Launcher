@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LithiumLauncher.App.Services;
+using LithiumLauncher.Core;
+using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Install;
 
 namespace LithiumLauncher.App.ViewModels;
@@ -62,6 +64,7 @@ public sealed partial class SetupViewModel : ObservableObject
 {
     private readonly AppServices _services;
     private CancellationTokenSource? _running;
+    private int _inspections;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(CancelCommand))]
@@ -75,6 +78,12 @@ public sealed partial class SetupViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(Summary))]
     private string? _failure;
 
+    [ObservableProperty]
+    private InstallActivity _activity;
+
+    [ObservableProperty]
+    private double _overall;
+
     public SetupViewModel(AppServices services)
     {
         _services = services;
@@ -83,7 +92,7 @@ public sealed partial class SetupViewModel : ObservableObject
             new SetupStepViewModel(1, SetupStep.GameFiles, $"Get build {services.Manifest.Game.Label} from Steam"),
             new SetupStepViewModel(2, SetupStep.BepInEx, "Install BepInEx 6"),
             new SetupStepViewModel(3, SetupStep.Redirector, "Install the redirector plugin"),
-            new SetupStepViewModel(4, SetupStep.Configuration, "Write your LithiumRR settings"),
+            new SetupStepViewModel(4, SetupStep.Configuration, "Connect to the LithiumRR server"),
             new SetupStepViewModel(5, SetupStep.Ready, "Ready to play")
         ];
     }
@@ -99,20 +108,18 @@ public sealed partial class SetupViewModel : ObservableObject
     public string Summary => Failure
         ?? (IsReady
             ? "Everything is installed and verified."
-            : "The launcher downloads the game with your own Steam account, then checks every added file before using it.");
+            : "You do not need this page to play. It shows what the launcher installed and checked, and fixes files that are missing or damaged.");
 
-    public async Task InspectAsync()
+    public Task InspectAsync() => IsBusy ? Task.CompletedTask : ReadReportAsync();
+
+    private async Task ReadReportAsync()
     {
-        if (IsBusy)
-        {
-            return;
-        }
-
+        var inspection = ++_inspections;
         try
         {
             var config = _services.Config;
-            var report = await Task.Run(() => _services.Setup.InspectAsync(config));
-            if (IsBusy)
+            var report = await Task.Run(() => SyncAndInspectAsync(config));
+            if (inspection != _inspections)
             {
                 return;
             }
@@ -124,6 +131,11 @@ public sealed partial class SetupViewModel : ObservableObject
             }
 
             IsReady = report.IsReady;
+            if (IsReady)
+            {
+                Failure = null;
+            }
+
             Inspected?.Invoke(this, report);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -131,6 +143,20 @@ public sealed partial class SetupViewModel : ObservableObject
             _services.Log.Error("setup check failed", exception);
             Failure = "The install folder could not be read. Choose another folder in Settings.";
         }
+    }
+
+    private async Task<SetupReport> SyncAndInspectAsync(LauncherConfig config)
+    {
+        try
+        {
+            await _services.Launcher.SyncSettingsAsync(config);
+        }
+        catch (Exception exception) when (exception is LauncherException or IOException or UnauthorizedAccessException)
+        {
+            _services.Log.Error("server settings could not be written", exception);
+        }
+
+        return await _services.Setup.InspectAsync(config);
     }
 
     [RelayCommand(CanExecute = nameof(CanStart))]
@@ -150,19 +176,35 @@ public sealed partial class SetupViewModel : ObservableObject
 
     private async Task RunAsync(bool verifyEverything)
     {
-        IsBusy = true;
+        _inspections++;
         Failure = null;
+        Activity = InstallActivity.Preparing;
+        Overall = 0;
+        IsBusy = true;
         foreach (var step in Steps)
         {
             step.Apply(SetupState.Pending, "Waiting");
         }
 
+        try
+        {
+            await RunPipelineAsync(verifyEverything);
+            await ReadReportAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RunPipelineAsync(bool verifyEverything)
+    {
         _running = new CancellationTokenSource();
         try
         {
             var config = _services.Config;
             var token = _running.Token;
-            var progress = new Progress<InstallProgress>(update => Find(update.Step).Apply(update.State, update.Message, update.Fraction));
+            var progress = new Progress<InstallProgress>(Apply);
             var result = await Task.Run(() => _services.Pipeline.RunAsync(config, verifyEverything, SteamPrompt, progress, token));
             Failure = result.Succeeded ? null : result.Message;
         }
@@ -171,10 +213,14 @@ public sealed partial class SetupViewModel : ObservableObject
             _running.Dispose();
             _running = null;
             SteamPrompt.Close();
-            IsBusy = false;
         }
+    }
 
-        await InspectAsync();
+    private void Apply(InstallProgress update)
+    {
+        Find(update.Step).Apply(update.State, update.Message, update.Fraction);
+        Activity = update.Activity;
+        Overall = update.Overall;
     }
 
     private SetupStepViewModel Find(SetupStep step) => Steps.First(item => item.Step == step);

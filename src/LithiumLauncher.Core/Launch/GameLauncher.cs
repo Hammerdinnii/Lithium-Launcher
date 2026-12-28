@@ -10,17 +10,21 @@ namespace LithiumLauncher.Core.Launch;
 
 public sealed class GameLauncher(ComponentManifest manifest, SetupInspector inspector, ILauncherLog log)
 {
-    public async Task<Process> StartAsync(LauncherConfig config, CancellationToken cancellationToken = default)
+    public async Task SyncSettingsAsync(LauncherConfig config, CancellationToken cancellationToken = default)
     {
+        var path = Path.Combine(config.InstallDirectory, manifest.Redirector.ConfigFile!);
         if (ServerUrlPolicy.Evaluate(config.ServerUrl).IsUsable
             && config.Photon.IsComplete
-            && File.Exists(manifest.Redirector.GetEntryPointPath(config.InstallDirectory)))
+            && File.Exists(manifest.Redirector.GetEntryPointPath(config.InstallDirectory))
+            && !RedirectorConfig.IsCurrent(path, config))
         {
-            await RedirectorConfig
-                .WriteAsync(Path.Combine(config.InstallDirectory, manifest.Redirector.ConfigFile!), config, cancellationToken)
-                .ConfigureAwait(false);
+            await RedirectorConfig.WriteAsync(path, config, cancellationToken).ConfigureAwait(false);
         }
+    }
 
+    public async Task<Process> StartAsync(LauncherConfig config, CancellationToken cancellationToken = default)
+    {
+        await SyncSettingsAsync(config, cancellationToken).ConfigureAwait(false);
         var report = await inspector.InspectAsync(config, cancellationToken).ConfigureAwait(false);
         if (!report.IsReady)
         {
