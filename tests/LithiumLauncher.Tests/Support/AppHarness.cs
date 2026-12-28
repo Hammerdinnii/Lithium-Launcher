@@ -121,7 +121,13 @@ public sealed class AppHarness : IDisposable
             SyntheticGame.Write(configured ? Workspace.GameDirectory : Workspace.Paths.DefaultInstallDirectory);
         }
 
-        Services = new AppServices(Workspace.Paths, manifest, defaults ?? ServerDefaults.Empty, http.CreateClient(), http.CreateClient())
+        Services = new AppServices(
+            Workspace.Paths,
+            manifest,
+            defaults ?? ServerDefaults.Empty,
+            http.CreateClient(),
+            http.CreateClient(),
+            new PlatformServices { Storage = Storage })
         {
             IsPublicRelease = publicRelease
         };
@@ -137,6 +143,8 @@ public sealed class AppHarness : IDisposable
     public TestWorkspace Workspace { get; } = new();
 
     public StubHttpHandler Http { get; }
+
+    public StubStorage Storage { get; } = new();
 
     public StubShell Shell { get; } = new();
 

@@ -15,8 +15,9 @@ public sealed class InstallPipelineTests : IDisposable
 {
     private readonly TestWorkspace _workspace = new();
     private readonly RecordingLog _log = new();
-    private readonly StubSteam _steam = new("player_one", "correct-horse-battery");
+    private StubSteam _steam = new("player_one", "correct-horse-battery");
     private readonly List<InstallProgress> _progress = [];
+    private readonly StubStorage _storage = new();
     private readonly StubHttpHandler _http;
     private ComponentManifest _manifest;
 
@@ -160,6 +161,67 @@ public sealed class InstallPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task FullDiskIsReportedBeforeSteamIsAsked()
+    {
+        _storage.FreeBytes = 3 * InstallPreflight.Gigabyte;
+
+        var result = await RunAsync(Config);
+
+        Assert.Equal(SetupStep.GameFiles, result.FailedStep);
+        Assert.Contains("not enough free space on drive C:", result.Message, StringComparison.Ordinal);
+        Assert.Empty(_steam.CredentialReasons);
+        Assert.Empty(_http.Requests);
+        Assert.False(Directory.Exists(_workspace.GameDirectory));
+    }
+
+    [Fact]
+    public async Task ProtectedFolderIsReportedBeforeSteamIsAsked()
+    {
+        _storage.WriteError = new UnauthorizedAccessException();
+
+        var result = await RunAsync(Config);
+
+        Assert.Equal(SetupStep.GameFiles, result.FailedStep);
+        Assert.Contains("not allowed to save files", result.Message, StringComparison.Ordinal);
+        Assert.Empty(_steam.CredentialReasons);
+        Assert.Empty(_http.Requests);
+    }
+
+    [Fact]
+    public async Task FinishedInstallCanBeCheckedOnAFullDisk()
+    {
+        await RunAsync(Config);
+        _storage.FreeBytes = 0;
+
+        var result = await RunAsync(Config, verifyEverything: true);
+
+        Assert.True(result.Succeeded, result.Message);
+    }
+
+    [Fact]
+    public async Task SteamProblemReachesThePlayerInPlainWords()
+    {
+        _steam = new StubSteam("throttled", "correct-horse-battery");
+
+        var result = await RunAsync(Config);
+
+        Assert.Equal(SteamProblem.For(SteamProblemKind.RateLimited).Message, result.Message);
+        Assert.Contains(_log.Lines, line => line.Contains("RateLimitExceeded", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UnclearFailureOnAFullDiskIsCalledAFullDisk()
+    {
+        _steam = new StubSteam("mystery", "correct-horse-battery");
+        _storage.FreeBytes = 20 * InstallPreflight.Gigabyte;
+        var updates = new Recorder(_progress, update => _storage.FreeBytes = update.Activity == InstallActivity.DownloadingGame ? 0 : _storage.FreeBytes);
+
+        var result = await RunAsync(Config, progress: updates);
+
+        Assert.Equal(SteamProblem.For(SteamProblemKind.DiskFull).Message, result.Message);
+    }
+
+    [Fact]
     public async Task MissingServerAddressStopsAtConfiguration()
     {
         var result = await RunAsync(Config with { ServerUrl = "" });
@@ -220,9 +282,11 @@ public sealed class InstallPipelineTests : IDisposable
 
     private ComponentInspector Components() => new(Store());
 
-    private SetupInspector Inspector() => new(_manifest, Components());
+    private QuarantineDetector Quarantine() => new(_manifest, Store());
 
-    private Task<InstallResult> RunAsync(LauncherConfig config, bool verifyEverything = false)
+    private SetupInspector Inspector() => new(_manifest, Components(), Quarantine());
+
+    private Task<InstallResult> RunAsync(LauncherConfig config, bool verifyEverything = false, IProgress<InstallProgress>? progress = null)
     {
         var pipeline = new InstallPipeline(
             _manifest,
@@ -230,12 +294,14 @@ public sealed class InstallPipelineTests : IDisposable
             Components(),
             Inspector(),
             new DepotDownloaderRunner(_manifest.Game, _workspace.Paths, _log),
+            new InstallPreflight(_manifest.Game, _workspace.Paths, _storage),
+            Quarantine(),
             _workspace.Paths,
             _log);
-        return pipeline.RunAsync(config, verifyEverything, _steam, new Recorder(_progress));
+        return pipeline.RunAsync(config, verifyEverything, _steam, progress ?? new Recorder(_progress));
     }
 
-    private sealed class Recorder(List<InstallProgress> updates) : IProgress<InstallProgress>
+    private sealed class Recorder(List<InstallProgress> updates, Action<InstallProgress>? onUpdate = null) : IProgress<InstallProgress>
     {
         public void Report(InstallProgress value)
         {
@@ -243,6 +309,8 @@ public sealed class InstallPipelineTests : IDisposable
             {
                 updates.Add(value);
             }
+
+            onUpdate?.Invoke(value);
         }
     }
 }

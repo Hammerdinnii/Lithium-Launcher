@@ -23,6 +23,8 @@ public sealed record GameTarget
 
     public required IReadOnlyDictionary<LaunchMode, IReadOnlyList<string>> LaunchArguments { get; init; }
 
+    public int RequiredFreeGigabytes { get; init; } = 10;
+
     [JsonIgnore]
     public ulong ManifestNumber => ulong.Parse(ManifestId, System.Globalization.CultureInfo.InvariantCulture);
 }
@@ -157,6 +159,11 @@ public sealed record ComponentManifest
         if (!ulong.TryParse(Game.ManifestId, out _))
         {
             throw new LauncherException("The Steam manifest ID is not valid.");
+        }
+
+        if (Game.RequiredFreeGigabytes is < 1 or > 1000)
+        {
+            throw new LauncherException("The free disk space the game needs is not valid.");
         }
 
         if (Components.Select(component => component.Id).Distinct(StringComparer.Ordinal).Count() != Components.Count)

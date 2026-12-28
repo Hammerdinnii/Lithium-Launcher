@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             xmlns:views="using:LithiumLauncher.App.Views"
+             xmlns:trust="using:LithiumLauncher.Core.Trust"
              x:Class="LithiumLauncher.App.Views.SetupView"
              x:DataType="vm:SetupViewModel">
   <UserControl.Styles>
@@ -26,6 +28,16 @@
       <TextBlock Classes="title" Text="Repair &amp; Details" />
       <TextBlock Classes="muted" Classes.warn="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
     </StackPanel>
+
+    <views:TechnicalDetailsView Text="{Binding TechnicalDetails}" IsVisible="{Binding TechnicalDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <Border Classes="card notice" IsVisible="{Binding HasMissingFiles}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Some files are missing" />
+        <TextBlock Classes="muted" Text="{Binding MissingFiles}" />
+        <Button Classes="primary" Content="{x:Static trust:QuarantineReport.RepairLabel}" Command="{Binding StartCommand}" />
+      </StackPanel>
+    </Border>
 
     <Border Classes="card">
       <StackPanel Spacing="12">

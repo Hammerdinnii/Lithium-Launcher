@@ -93,7 +93,7 @@ public sealed class ComponentStore(HttpClient httpClient, AppPaths paths)
             var buffer = new byte[1 << 16];
             long received = 0;
             int read;
-            while ((read = await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
+            while ((read = await ReadFromNetworkAsync(source, buffer, stall.Token).ConfigureAwait(false)) > 0)
             {
                 received += read;
                 if (received > component.SizeBytes)
@@ -112,6 +112,18 @@ public sealed class ComponentStore(HttpClient httpClient, AppPaths paths)
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new LauncherException($"The download of {component.DisplayName} stalled. Try again.");
+        }
+    }
+
+    private static async Task<int> ReadFromNetworkAsync(Stream source, byte[] buffer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            throw new HttpRequestException("The connection was interrupted.", exception);
         }
     }
 }

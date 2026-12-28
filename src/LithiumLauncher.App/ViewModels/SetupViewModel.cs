@@ -79,6 +79,13 @@ public sealed partial class SetupViewModel : ObservableObject
     private string? _failure;
 
     [ObservableProperty]
+    private string? _technicalDetails;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMissingFiles))]
+    private string? _missingFiles;
+
+    [ObservableProperty]
     private InstallActivity _activity;
 
     [ObservableProperty]
@@ -110,6 +117,8 @@ public sealed partial class SetupViewModel : ObservableObject
             ? "Everything is installed and verified."
             : "You do not need this page to play. It shows what the launcher installed and checked, and fixes files that are missing or damaged.");
 
+    public bool HasMissingFiles => MissingFiles is not null;
+
     public Task InspectAsync() => IsBusy ? Task.CompletedTask : ReadReportAsync();
 
     private async Task ReadReportAsync()
@@ -130,10 +139,12 @@ public sealed partial class SetupViewModel : ObservableObject
                 Find(status.Step).Apply(status.State, status.Message);
             }
 
+            MissingFiles = report.Quarantine?.Detail;
             IsReady = report.IsReady;
             if (IsReady)
             {
                 Failure = null;
+                TechnicalDetails = null;
             }
 
             Inspected?.Invoke(this, report);
@@ -178,6 +189,8 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         _inspections++;
         Failure = null;
+        TechnicalDetails = null;
+        _services.RecentLog.Clear();
         Activity = InstallActivity.Preparing;
         Overall = 0;
         IsBusy = true;
@@ -206,6 +219,7 @@ public sealed partial class SetupViewModel : ObservableObject
             var token = _running.Token;
             var progress = new Progress<InstallProgress>(Apply);
             var result = await Task.Run(() => _services.Pipeline.RunAsync(config, verifyEverything, SteamPrompt, progress, token));
+            TechnicalDetails = result.Succeeded ? null : _services.RecentLog.ToString();
             Failure = result.Succeeded ? null : result.Message;
         }
         finally

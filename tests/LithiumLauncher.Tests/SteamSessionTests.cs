@@ -22,7 +22,7 @@ public sealed class SteamSessionTests : IDisposable
     {
         var result = await RunAsync(new StubSteam("player_one", Password));
 
-        Assert.True(result.Succeeded, result.Failure);
+        Assert.True(result.Succeeded, result.Problem?.Message);
         Assert.False(result.TokenLeftoversRemain);
         Assert.Contains(_updates, update => update.Fraction == 0.25);
         AssertNoTraces("player_one");
@@ -35,7 +35,7 @@ public sealed class SteamSessionTests : IDisposable
 
         var result = await RunAsync(steam);
 
-        Assert.True(result.Succeeded, result.Failure);
+        Assert.True(result.Succeeded, result.Problem?.Message);
         Assert.Equal([false, true], steam.Challenges.Select(challenge => challenge.PreviousCodeRejected));
         Assert.All(steam.Challenges, challenge => Assert.Equal(SteamGuardMethod.AuthenticatorApp, challenge.Method));
         AssertNoTraces("guard_app");
@@ -69,7 +69,7 @@ public sealed class SteamSessionTests : IDisposable
         var result = await RunAsync(new StubSteam("guard_app", Password, [null])).WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.False(result.Succeeded);
-        Assert.Contains("cancelled", result.Failure, StringComparison.Ordinal);
+        Assert.Contains("cancelled", result.Problem?.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class SteamSessionTests : IDisposable
         var result = await RunAsync(new StubSteam("player_two", Wrong));
 
         Assert.False(result.Succeeded);
-        Assert.Equal("Steam rejected that account name or password.", result.Failure);
+        Assert.Equal(SteamProblemKind.WrongPassword, result.Problem?.Kind);
         AssertNoTraces("player_two", Wrong);
     }
 
@@ -91,7 +91,7 @@ public sealed class SteamSessionTests : IDisposable
 
         var result = await RunAsync(new StubSteam("symbols", everySymbol));
 
-        Assert.True(result.Succeeded, result.Failure);
+        Assert.True(result.Succeeded, result.Problem?.Message);
     }
 
     [Fact]
@@ -100,8 +100,44 @@ public sealed class SteamSessionTests : IDisposable
         var result = await RunAsync(new StubSteam("notowned", Password));
 
         Assert.False(result.Succeeded);
-        Assert.Contains("library", result.Failure, StringComparison.Ordinal);
+        Assert.Contains("library", result.Problem?.Message, StringComparison.Ordinal);
         AssertNoTraces("notowned");
+    }
+
+    [Theory]
+    [InlineData("throttled", SteamProblemKind.RateLimited)]
+    [InlineData("offline", SteamProblemKind.NoConnection)]
+    [InlineData("dropped", SteamProblemKind.ConnectionLost)]
+    [InlineData("diskfull", SteamProblemKind.DiskFull)]
+    [InlineData("mystery", SteamProblemKind.ToolStopped)]
+    public async Task FailuresOfTheToolAreExplained(string username, SteamProblemKind expected)
+    {
+        var result = await RunAsync(new StubSteam(username, Password));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(expected, result.Problem?.Kind);
+        AssertNoTraces(username);
+    }
+
+    [Fact]
+    public async Task ConnectionProblemsTheToolRecoversFromAreNotFailures()
+    {
+        var result = await RunAsync(new StubSteam("reconnects", Password));
+
+        Assert.True(result.Succeeded, result.Problem?.Message);
+    }
+
+    [Fact]
+    public async Task ToolRemovedByAntivirusIsExplained()
+    {
+        var runner = new DepotDownloaderRunner(ComponentManifest.LoadEmbedded().Game, _workspace.Paths, _log);
+        using var credentials = new SteamCredentials("player_one", Password);
+        var gone = new DepotDownloadRequest(Path.Combine(_workspace.Root, "gone.exe"), _workspace.GameDirectory, false);
+
+        var result = await runner.RunAsync(gone, credentials, new StubSteam("player_one", Password));
+
+        Assert.Equal(SteamProblemKind.ToolBlocked, result.Problem?.Kind);
+        Assert.False(File.Exists(_workspace.Paths.TokenJournal));
     }
 
     [Fact]

@@ -10,6 +10,11 @@ using LithiumLauncher.Core.Trust;
 
 namespace LithiumLauncher.App.Services;
 
+public sealed record PlatformServices
+{
+    public IStorageProbe Storage { get; init; } = new SystemStorageProbe();
+}
+
 public sealed class AppServices
 {
     private readonly ConfigStore _configStore;
@@ -22,8 +27,10 @@ public sealed class AppServices
         ComponentManifest manifest,
         ServerDefaults defaults,
         HttpClient downloadClient,
-        HttpClient statusClient)
+        HttpClient statusClient,
+        PlatformServices? platform = null)
     {
+        platform ??= new PlatformServices();
         Manifest = manifest;
         _configStore = new ConfigStore(paths, defaults);
         var loaded = _configStore.Load();
@@ -31,16 +38,26 @@ public sealed class AppServices
         Config = _configStore.Resolve(Overrides, null);
         StartupWarning = loaded.Warning;
         _redactor = CreateRedactor();
-        Log = new FileLauncherLog(paths, () => _redactor);
+        Log = new FileLauncherLog(paths, () => _redactor, RecentLog);
         _remoteConfigs = new RemoteConfigSource(statusClient, paths, Log);
         _remoteConfig = _remoteConfigs.LoadCached(Config.ServerUrl);
         ApplyConfig();
 
         var store = new ComponentStore(downloadClient, paths);
         Components = new ComponentInspector(store);
-        Setup = new SetupInspector(manifest, Components);
+        var quarantine = new QuarantineDetector(manifest, store);
+        Setup = new SetupInspector(manifest, Components, quarantine);
         Downloader = new DepotDownloaderRunner(manifest.Game, paths, Log);
-        Pipeline = new InstallPipeline(manifest, store, Components, Setup, Downloader, paths, Log);
+        Pipeline = new InstallPipeline(
+            manifest,
+            store,
+            Components,
+            Setup,
+            Downloader,
+            new InstallPreflight(manifest.Game, paths, platform.Storage),
+            quarantine,
+            paths,
+            Log);
         Launcher = new GameLauncher(manifest, Setup, Log);
         Status = new LithiumStatusClient(statusClient);
         SupportBundles = new SupportBundleExporter(paths);
@@ -63,6 +80,8 @@ public sealed class AppServices
     public string? StartupWarning { get; }
 
     public ILauncherLog Log { get; }
+
+    public LogTail RecentLog { get; } = new();
 
     public ComponentInspector Components { get; }
 

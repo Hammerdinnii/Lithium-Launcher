@@ -115,3 +115,21 @@ The player's settings file holds only what the player typed. The server's values
 The Play page has one main button. It installs everything, then becomes Play. Installing does not wait for the server: everything except the connection settings is installed first, and the launcher writes those settings by itself when the server is ready.
 
 The five technical steps are on Repair & Details. The server address and Photon App IDs are under Advanced (Custom Server), which is closed by default and empty unless the player overrides something.
+
+## 22. Checks before the download
+
+Steam's store page lists 6 GB for Rec Room. The launcher asks for 10 GB free, which leaves room for the added files and for temporary files, plus 0.5 GB for its own tools. The number is `requiredFreeGigabytes` in `manifests/components.json`. When Steam's own file list is already on disk, the launcher uses the exact size from it instead. Files from an earlier, interrupted download count towards the total.
+
+If Windows does not say how much space is free, the launcher does not block the install.
+
+## 23. Explaining Steam problems
+
+The messages come from reading the source of DepotDownloader 3.4.0, the pinned version. Every known failure has one sentence for the cause and one for what to do. The most specific reason wins, so "wrong password" is never replaced by the general "sign-in failed" line that follows it.
+
+Lost connections count only when the tool gives up, because it often recovers by itself. The original lines stay available under "Show technical details", after the same removal of private details as the log.
+
+## 24. Files removed by antivirus tools
+
+After an install, the launcher writes `.lithium-launcher.json` into the game folder. It lists the libraries that were put there. When one is gone later, the launcher says so and offers **Repair Missing Files**.
+
+The launcher cannot know who removed a file, so it says "antivirus tools sometimes remove files like this one" and nothing stronger. It does not suggest turning antivirus off or excluding the whole folder.
