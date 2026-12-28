@@ -8,6 +8,8 @@ using LithiumLauncher.App.Services;
 using LithiumLauncher.App.ViewModels;
 using LithiumLauncher.App.Views;
 using LithiumLauncher.Core.Configuration;
+using LithiumLauncher.Core.Launch;
+using LithiumLauncher.Core.Platform;
 
 namespace LithiumLauncher.Tests.Support;
 
@@ -127,7 +129,18 @@ public sealed class AppHarness : IDisposable
             defaults ?? ServerDefaults.Empty,
             http.CreateClient(),
             http.CreateClient(),
-            new PlatformServices { Storage = Storage })
+            new PlatformServices
+            {
+                Storage = Storage,
+                Games = Games,
+                Registry = Registry,
+                VrFolders = new VrFolders(
+                    Path.Combine(Workspace.Root, "local"),
+                    Path.Combine(Workspace.Root, "programs"),
+                    Path.Combine(Workspace.Root, "programs-x86")),
+                GameWatch = new GameWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20) },
+                DesktopDirectory = DesktopDirectory
+            })
         {
             IsPublicRelease = publicRelease
         };
@@ -145,6 +158,12 @@ public sealed class AppHarness : IDisposable
     public StubHttpHandler Http { get; }
 
     public StubStorage Storage { get; } = new();
+
+    public StubGames Games { get; } = new();
+
+    public StubRegistry Registry { get; } = new();
+
+    public string DesktopDirectory => Path.Combine(Workspace.Root, "desktop");
 
     public StubShell Shell { get; } = new();
 
@@ -172,6 +191,13 @@ public sealed class AppHarness : IDisposable
         gameInstalled: gameInstalled,
         defaults: new ServerDefaults(Server, new PhotonSettings()),
         remoteConfig: remoteConfig);
+
+    public async Task InstallAsync()
+    {
+        await StartAsync();
+        await Main.Setup.StartCommand.ExecuteAsync(null);
+        Assert.True(Main.Play.IsReady);
+    }
 
     public void SetRemoteConfig(string json) => Http.Json($"{Server}/launcher/config.json", json);
 

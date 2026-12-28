@@ -59,8 +59,8 @@
     <Border Classes="card">
       <StackPanel Spacing="12">
         <TextBlock Classes="heading" Text="Get help on Discord" />
-        <TextBlock Classes="muted" Text="Create a .zip with the launcher log and the BepInEx log. Nothing is uploaded. These details are removed before the file is saved:" />
-        <ItemsControl ItemsSource="{Binding ScrubbedItems}">
+        <TextBlock Classes="muted" Text="Create a .zip with the launcher logs, the BepInEx logs, and a short summary. Nothing is uploaded. These details are removed before the file is saved:" />
+        <ItemsControl ItemsSource="{Binding Support.ScrubbedItems}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="x:String">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Margin="0,3">
@@ -73,12 +73,12 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,4,0,0">
-          <Button Content="Export Safe Support Bundle (.zip)" Command="{Binding ExportCommand}" />
+          <Button Content="Export Safe Support Bundle (.zip)" Command="{Binding Support.ExportCommand}" />
           <TextBlock Grid.Column="1"
                      VerticalAlignment="Center"
-                     Classes.warn="{Binding ExportFailed}"
-                     Classes.good="{Binding !ExportFailed}"
-                     Text="{Binding ExportResult}" />
+                     Classes.warn="{Binding Support.HasFailed}"
+                     Classes.good="{Binding !Support.HasFailed}"
+                     Text="{Binding Support.Result}" />
         </Grid>
       </StackPanel>
     </Border>

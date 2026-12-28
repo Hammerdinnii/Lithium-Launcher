@@ -4,6 +4,7 @@ using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Diagnostics;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Launch;
+using LithiumLauncher.Core.Platform;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Core.Trust;
@@ -13,12 +14,26 @@ namespace LithiumLauncher.App.Services;
 public sealed record PlatformServices
 {
     public IStorageProbe Storage { get; init; } = new SystemStorageProbe();
+
+    public IGameStarter Games { get; init; } = new SystemGameStarter();
+
+    public IRegistryReader Registry { get; init; } = new SystemRegistryReader();
+
+    public VrFolders VrFolders { get; init; } = VrFolders.ForCurrentUser();
+
+    public GameWatchOptions GameWatch { get; init; } = new();
+
+    public string DesktopDirectory { get; init; } =
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify);
 }
 
 public sealed class AppServices
 {
     private readonly ConfigStore _configStore;
     private readonly RemoteConfigSource _remoteConfigs;
+    private readonly ServerDefaults _defaults;
+    private readonly PlatformServices _platform;
+    private readonly QuarantineDetector _quarantine;
     private RemoteConfig? _remoteConfig;
     private volatile Redactor _redactor;
 
@@ -30,14 +45,15 @@ public sealed class AppServices
         HttpClient statusClient,
         PlatformServices? platform = null)
     {
-        platform ??= new PlatformServices();
+        _platform = platform ?? new PlatformServices();
+        _defaults = defaults;
         Manifest = manifest;
         _configStore = new ConfigStore(paths, defaults);
         var loaded = _configStore.Load();
         Overrides = loaded.Overrides;
         Config = _configStore.Resolve(Overrides, null);
         StartupWarning = loaded.Warning;
-        _redactor = CreateRedactor();
+        _redactor = new Redactor(CreateRedactionContext());
         Log = new FileLauncherLog(paths, () => _redactor, RecentLog);
         _remoteConfigs = new RemoteConfigSource(statusClient, paths, Log);
         _remoteConfig = _remoteConfigs.LoadCached(Config.ServerUrl);
@@ -45,8 +61,8 @@ public sealed class AppServices
 
         var store = new ComponentStore(downloadClient, paths);
         Components = new ComponentInspector(store);
-        var quarantine = new QuarantineDetector(manifest, store);
-        Setup = new SetupInspector(manifest, Components, quarantine);
+        _quarantine = new QuarantineDetector(manifest, store);
+        Setup = new SetupInspector(manifest, Components, _quarantine);
         Downloader = new DepotDownloaderRunner(manifest.Game, paths, Log);
         Pipeline = new InstallPipeline(
             manifest,
@@ -54,11 +70,13 @@ public sealed class AppServices
             Components,
             Setup,
             Downloader,
-            new InstallPreflight(manifest.Game, paths, platform.Storage),
-            quarantine,
+            new InstallPreflight(manifest.Game, paths, _platform.Storage),
+            _quarantine,
             paths,
             Log);
-        Launcher = new GameLauncher(manifest, Setup, Log);
+        Launcher = new GameLauncher(manifest, Setup, Log, _platform.Games);
+        Watcher = new GameWatcher(Log, _platform.GameWatch);
+        VrRuntimes = new VrRuntimeDetector(_platform.Registry, _platform.VrFolders);
         Status = new LithiumStatusClient(statusClient);
         SupportBundles = new SupportBundleExporter(paths);
     }
@@ -92,6 +110,12 @@ public sealed class AppServices
     public InstallPipeline Pipeline { get; }
 
     public GameLauncher Launcher { get; }
+
+    public GameWatcher Watcher { get; }
+
+    public GameSessionSummary? LastSession { get; private set; }
+
+    public VrRuntimeDetector VrRuntimes { get; }
 
     public LithiumStatusClient Status { get; }
 
@@ -140,11 +164,45 @@ public sealed class AppServices
         ConfigChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public async Task<GameSessionSummary> WatchGameAsync(
+        GameSession session,
+        IProgress<GameProblem> problems,
+        CancellationToken cancellationToken = default)
+    {
+        LastSession = null;
+        var server = Config.ServerUrl;
+        var checks = new GameChecks
+        {
+            FindMissingFiles = token => _quarantine.DetectAsync(session.InstallDirectory, token),
+            IsServerReachable = async token => (await Status.GetStatusAsync(server, token)).State switch
+            {
+                ServerState.Offline => false,
+                ServerState.NotConfigured => null,
+                _ => true
+            },
+            IsVrRuntimeInstalled = VrRuntimes.IsInstalled
+        };
+        return LastSession = await Watcher.WatchAsync(session, checks, problems, cancellationToken);
+    }
+
+    public Task<SupportBundle> ExportSupportBundleAsync(SetupReport? setup)
+    {
+        var privacy = CreateRedactionContext() with { SteamNames = SteamNames.Find(_platform.Registry) };
+        var request = new SupportBundleRequest(Config, privacy) { Setup = setup, LastSession = LastSession };
+        return Task.Run(() => SupportBundles.ExportAsync(request, _platform.DesktopDirectory));
+    }
+
     private void ApplyConfig()
     {
         Config = _configStore.Resolve(Overrides, _remoteConfig);
-        _redactor = CreateRedactor();
+        _redactor = new Redactor(CreateRedactionContext());
     }
 
-    private Redactor CreateRedactor() => new(RedactionContext.FromEnvironment(Config.Photon.Values()));
+    private RedactionContext CreateRedactionContext()
+    {
+        PhotonSettings?[] photon = [Config.Photon, Overrides.Photon, _remoteConfig?.Photon, _defaults.Photon];
+        return RedactionContext.FromEnvironment(
+            photon.OfType<PhotonSettings>().SelectMany(settings => settings.Values()),
+            [Config.ServerUrl, _defaults.ServerUrl]);
+    }
 }

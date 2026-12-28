@@ -65,7 +65,9 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Your Steam sign-in.** Your password and Steam Guard code go straight to [DepotDownloader](https://github.com/SteamRE/DepotDownloader), the open-source tool that downloads the game. The launcher never saves or logs them. DepotDownloader itself writes your account name and a sign-in token to a file for a moment. The launcher overwrites and deletes that file right away, and checks again the next time it starts.
 
-**Support bundles.** The export removes your Windows user name, PC name, folder paths, Steam IDs and tickets, sign-in tokens, Photon keys, email addresses, and IP addresses. Nothing is uploaded. You choose who gets the file.
+**Support bundles.** The export removes your Windows user name, PC name, folder paths, Steam names, IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
+
+**After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's BepInEx log on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
 ## For the server owner
 

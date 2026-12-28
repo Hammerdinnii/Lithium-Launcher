@@ -1,7 +1,11 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using LithiumLauncher.Core;
+using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Diagnostics;
+using LithiumLauncher.Core.Launch;
+using LithiumLauncher.Core.Platform;
 using LithiumLauncher.Tests.Support;
 
 namespace LithiumLauncher.Tests;
@@ -19,7 +23,9 @@ public sealed class SupportBundleTests : IDisposable
         UserName = UserName,
         MachineName = Machine,
         HomeDirectory = @"C:\Users\Marta Quill",
-        PhotonAppIds = [TestComponents.PhotonRealtime, TestComponents.PhotonVoice, TestComponents.PhotonChat]
+        PhotonAppIds = [TestComponents.PhotonRealtime, TestComponents.PhotonVoice, TestComponents.PhotonChat],
+        SteamNames = ["quill_plays", "Captain Quill"],
+        ServerAddresses = ["https://community.quill-server.test"]
     };
 
     private readonly TestWorkspace _workspace = new();
@@ -64,6 +70,20 @@ public sealed class SupportBundleTests : IDisposable
         { "code sent to the email at m***a@quill.test", "quill.test" },
         { "peer 203.0.113.77:5055 connected", "203.0.113.77" },
         { "peer 2001:db8:85a3:0:0:8a2e:370:7334 connected", "8a2e:370" },
+        { "code=C%3A%5CUsers%5CMarta%20Quill%5CAppData%5CLocal", "Marta" },
+        { "file:///C:/Users/Marta%20Quill/AppData/Local/LithiumRR", "Marta" },
+        { "opened D%3A%5CUsers%5Csomeone.else%5CGames", "someone.else" },
+        { "query ?name=Marta+Quill&x=1", "Marta" },
+        { @"Wine path Z:\home\wineuser\game", "wineuser" },
+        { @"Saved to E:\OneDrive - Quill Widgets Ltd\Desktop\bundle.zip", "Quill Widgets" },
+        { "contact marta%40quill.test", "quill.test" },
+        { "Logged in as quill_plays", "quill_plays" },
+        { "Welcome back, Captain Quill!", "Captain Quill" },
+        { "GET https://community.quill-server.test/launcher/config.json", "quill-server" },
+        { "redirect=https%3A%2F%2Fcommunity.quill-server.test%2Fapi", "quill-server" },
+        { "resolved api.community.quill-server.test", "quill-server" },
+        { "[QUILL-DESKTOP] joined", Machine },
+        { $"{{\"Server\":\"https://community.quill-server.test\",\"Config\":{{\"readyForPlay\":true,\"photon\":{{\"realtimeAppId\":\"{TestComponents.PhotonRealtime}\"}}}}}}", TestComponents.PhotonRealtime },
         { "proxy http://proxyuser:proxypass@proxy.test", "proxypass" }
     };
 
@@ -91,6 +111,44 @@ public sealed class SupportBundleTests : IDisposable
     [InlineData("   at LithiumLauncher.Core.Install.InstallPipeline.RunAsync()")]
     public void UsefulLogLinesSurvive(string line) => Assert.Equal(line, new Redactor(Context).Redact(line).Text);
 
+    [Theory]
+    [InlineData("User", @"C:\Users\User\AppData\Local\LithiumRR", @"[HOME]\AppData\Local\LithiumRR")]
+    [InlineData("User", "Hello User, the user folder is ready", "Hello [USER], the [USER] folder is ready")]
+    [InlineData("Home", @"D:\Users\Home\Games", @"D:\Users\[USER]\Games")]
+    [InlineData("Token", "Token 76561198012345678", "[USER] [STEAM-ID]")]
+    public void CommonWordsAsUserNamesDoNotSpoilTheLog(string userName, string line, string expected)
+    {
+        var redactor = new Redactor(new RedactionContext { UserName = userName, HomeDirectory = $@"C:\Users\{userName}" });
+
+        Assert.Equal(expected, redactor.Redact(line).Text);
+    }
+
+    [Fact]
+    public void NamesOutsideTheEnglishAlphabetAreRemovedInEveryForm()
+    {
+        var redactor = new Redactor(new RedactionContext { UserName = "Zoë Šimková", HomeDirectory = @"C:\Users\Zoë Šimková" });
+        string[] lines =
+        [
+            @"C:\Users\Zoë Šimková\game",
+            "name Zoë Šimková",
+            "name Zo%C3%AB%20%C5%A0imkov%C3%A1",
+            @"{""name"":""Zo\u00EB \u0160imkov\u00E1""}"
+        ];
+
+        Assert.All(lines, line => Assert.DoesNotContain("imkov", redactor.Redact(line).Text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ManyLinesKeepTheirOrderAndTheirCounts()
+    {
+        var text = string.Join('\n', Enumerable.Range(0, 5000).Select(index => $"line {index} for quill_plays"));
+
+        var result = new Redactor(Context).Redact(text);
+
+        Assert.Equal(string.Join('\n', Enumerable.Range(0, 5000).Select(index => $"line {index} for [STEAM-NAME]")), result.Text);
+        Assert.Equal(5000, result.Counts["names"]);
+    }
+
     [Fact]
     public void ExtremelyLongLinesAreWithheld()
     {
@@ -105,13 +163,25 @@ public sealed class SupportBundleTests : IDisposable
         var everything = string.Join('\n', SensitiveLines.Select(row => (string)row[0]));
         _workspace.Write("app/logs/launcher-20261228.log", everything + "\nlauncher marker");
         _workspace.Write("game/BepInEx/LogOutput.log", everything + "\ngame marker");
+        _workspace.Write("game/BepInEx/LogOutput.previous.log", everything);
+        _workspace.Write("game/BepInEx/ErrorLog.log", everything);
+        _workspace.Write("game/preloader_20261228_101112_123.log", everything);
+        _workspace.Write("app/server-config.json", everything);
+        _workspace.Write("app/launcher-config.json", everything);
 
-        var bundle = await ExportAsync();
+        var bundle = await ExportAsync(everything);
 
         Assert.Matches(@"LithiumRR-Support-\d{8}-\d{6}\.zip$", bundle.FilePath);
         using var archive = ZipFile.OpenRead(bundle.FilePath);
         Assert.Equal(
-            ["BepInEx/LogOutput.log", "launcher/launcher-20261228.log", "summary.json"],
+            [
+                "BepInEx/ErrorLog.log",
+                "BepInEx/LogOutput.log",
+                "BepInEx/LogOutput.previous.log",
+                "BepInEx/preloader_20261228_101112_123.log",
+                "launcher/launcher-20261228.log",
+                "summary.json"
+            ],
             archive.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
         Assert.Contains("launcher marker", Read(archive, "launcher/launcher-20261228.log"), StringComparison.Ordinal);
         Assert.Contains("game marker", Read(archive, "BepInEx/LogOutput.log"), StringComparison.Ordinal);
@@ -124,6 +194,31 @@ public sealed class SupportBundleTests : IDisposable
         var raw = Encoding.Latin1.GetString(await File.ReadAllBytesAsync(bundle.FilePath));
         Assert.DoesNotContain("Marta", raw, StringComparison.OrdinalIgnoreCase);
         Assert.True(bundle.Redactions["tokens"] >= 2);
+    }
+
+    [Fact]
+    public async Task SummaryDescribesTheLastSession()
+    {
+        var bundle = await ExportAsync("Closed for Marta Quill");
+
+        using var archive = ZipFile.OpenRead(bundle.FilePath);
+        using var summary = JsonDocument.Parse(Read(archive, "summary.json"));
+        var session = summary.RootElement.GetProperty("LastSession");
+        Assert.Equal(-1073741819, session.GetProperty("ExitCode").GetInt32());
+        Assert.Equal(4, session.GetProperty("Seconds").GetInt32());
+        Assert.Equal("Crashed", session.GetProperty("Problem").GetString());
+        Assert.Equal("Closed for [USER]", session.GetProperty("Message").GetString());
+    }
+
+    [Fact]
+    public void SteamNamesComeFromTheSteamAppAndAreOnlyRead()
+    {
+        var registry = new StubRegistry()
+            .Set(@"HKEY_CURRENT_USER\Software\Valve\Steam", "AutoLoginUser", "quill_plays")
+            .Set(@"HKEY_CURRENT_USER\Software\Valve\Steam", "LastGameNameUsed", " Captain Quill ");
+
+        Assert.Equal(["quill_plays", "Captain Quill"], SteamNames.Find(registry));
+        Assert.Empty(SteamNames.Find(new StubRegistry()));
     }
 
     [Fact]
@@ -185,9 +280,10 @@ public sealed class SupportBundleTests : IDisposable
         return reader.ReadToEnd();
     }
 
-    private Task<SupportBundle> ExportAsync() => new SupportBundleExporter(_workspace.Paths).ExportAsync(
-        TestComponents.Config(_workspace.GameDirectory),
-        null,
-        Path.Combine(_workspace.Root, "out"),
-        Context);
+    private Task<SupportBundle> ExportAsync(string problem = "It closed.") => new SupportBundleExporter(_workspace.Paths).ExportAsync(
+        new SupportBundleRequest(TestComponents.Config(_workspace.GameDirectory), Context)
+        {
+            LastSession = new GameSessionSummary(-1073741819, 4, LaunchMode.Screen, new GameProblem(GameProblemKind.Crashed, "Closed", problem))
+        },
+        Path.Combine(_workspace.Root, "out"));
 }

@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 using LithiumLauncher.App.Services;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Configuration;
-using LithiumLauncher.Core.Install;
 
 namespace LithiumLauncher.App.ViewModels;
 
@@ -11,7 +10,6 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly AppServices _services;
     private readonly IShell _shell;
-    private readonly Func<SetupReport?> _setup;
 
     [ObservableProperty]
     private string _serverUrl = "";
@@ -43,27 +41,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string? _notice;
 
-    [ObservableProperty]
-    private string? _exportResult;
-
-    [ObservableProperty]
-    private bool _exportFailed;
-
-    public SettingsViewModel(AppServices services, IShell shell, Func<SetupReport?> setup)
+    public SettingsViewModel(AppServices services, IShell shell, SupportViewModel support)
     {
         _services = services;
         _shell = shell;
-        _setup = setup;
+        Support = support;
         Load();
     }
 
-    public IReadOnlyList<string> ScrubbedItems { get; } =
-    [
-        "Your Windows user name, PC name, and folder paths",
-        "Steam IDs, session tickets, and account names",
-        "Passwords, sign-in tokens, cookies, and email addresses",
-        "Photon App IDs and IP addresses"
-    ];
+    public SupportViewModel Support { get; }
 
     [RelayCommand]
     private void Save()
@@ -116,29 +102,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             Notice = null;
             Error = "The game folder does not exist yet. Install LithiumRR on the Play page first.";
-        }
-    }
-
-    [RelayCommand]
-    private async Task ExportAsync()
-    {
-        ExportFailed = false;
-        ExportResult = null;
-        try
-        {
-            var folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            var config = _services.Config;
-            var report = _setup();
-            var bundle = await Task.Run(() => _services.SupportBundles.ExportAsync(config, report, folder));
-            var removed = bundle.Redactions.Values.Sum();
-            ExportResult = $"Saved {Path.GetFileName(bundle.FilePath)} to your desktop. {removed} private {(removed == 1 ? "detail was" : "details were")} removed.";
-            _shell.RevealFile(bundle.FilePath);
-        }
-        catch (Exception exception) when (exception is LauncherException or IOException or UnauthorizedAccessException)
-        {
-            _services.Log.Error("support bundle failed", exception);
-            ExportFailed = true;
-            ExportResult = exception is LauncherException ? exception.Message : "The support bundle could not be saved to your desktop.";
         }
     }
 

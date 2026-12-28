@@ -1,4 +1,5 @@
-using System.Text;
+using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace LithiumLauncher.Core.Diagnostics;
@@ -11,14 +12,19 @@ public sealed record RedactionContext
 
     public string HomeDirectory { get; init; } = "";
 
+    public IReadOnlyList<string> SteamNames { get; init; } = [];
+
     public IReadOnlyList<string> PhotonAppIds { get; init; } = [];
 
-    public static RedactionContext FromEnvironment(IEnumerable<string> photonAppIds) => new()
+    public IReadOnlyList<string> ServerAddresses { get; init; } = [];
+
+    public static RedactionContext FromEnvironment(IEnumerable<string> photonAppIds, IEnumerable<string>? serverAddresses = null) => new()
     {
         UserName = Environment.UserName,
         MachineName = Environment.MachineName,
         HomeDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        PhotonAppIds = photonAppIds.Where(id => id.Length > 0).ToArray()
+        PhotonAppIds = photonAppIds.Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+        ServerAddresses = (serverAddresses ?? []).Where(address => address.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
     };
 }
 
@@ -28,6 +34,10 @@ public sealed class Redactor
 {
     private const int MaxLineLength = 32 * 1024;
     private const string WithheldLine = "[LINE-WITHHELD]";
+    private const int LinesPerWorker = 512;
+    private const string Separator = @"(?:\\+|/+|%5C|%2F)+";
+    private const string WordStart = "(?:(?<=%[0-9A-F]{2})|(?<![A-Za-z0-9]))";
+    private const string HostStart = "(?:(?<=%[0-9A-F]{2})|(?<![A-Za-z0-9.-]))";
     private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Compiled;
 
     private const string SensitiveKeys =
@@ -44,7 +54,7 @@ public sealed class Redactor
         new("headers", @"\b((?:proxy-)?authorization|(?:set-)?cookie|x-[a-z0-9-]*(?:token|key|auth|ticket|signature)[a-z0-9-]*)(\\*[""']?\s*[:=]).*$", "$1$2 [REDACTED]"),
         new("headers", @"\b(bearer|basic|negotiate)\s+[A-Za-z0-9._~+/=-]{6,}", "$1 [REDACTED]"),
         new("url credentials", @"(://)[^/\s:@]+:[^/\s@]+@", "$1[REDACTED]@"),
-        new("secrets", $@"(?<key>[a-z0-9_.-]*(?:{SensitiveKeys})[a-z0-9_.-]*\\*[""']?\s*[:=]\s*)(?:(?<quote>\\*[""'])(?!\[REDACTED\]).*?\k<quote>|(?!\\*[""']|\[)[^\s,;&}}\]""']+)", "${key}[REDACTED]"),
+        new("secrets", $@"(?<key>(?:{SensitiveKeys})[a-z0-9_.-]*\\*[""']?\s*[:=]\s*)(?:(?<quote>\\*[""'])(?!\[REDACTED\]).*?\k<quote>|(?!\\*[""']|\[)[^\s,;&}}\]""']+)", "${key}[REDACTED]"),
         new("Steam IDs", @"(?<![0-9])7656119[0-9]{10}(?![0-9])", "[STEAM-ID]"),
         new("Steam IDs", @"\bSTEAM_[0-5]:[01]:[0-9]+", "[STEAM-ID]"),
         new("Steam IDs", @"\[?\b[UGIMPCgTLca]:[0-5]:[0-9]{3,}(?::[0-9]+)?\]?", "[STEAM-ID]"),
@@ -53,8 +63,9 @@ public sealed class Redactor
         new("tickets", @"(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_-]{100,}={0,2}", "[TICKET]"),
         new("identifiers", @"(?<![0-9a-f])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![0-9a-f])", "[ID]"),
         new("identifiers", @"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", "[ID]"),
-        new("emails", @"[a-z0-9._%+*-]+@[a-z0-9*-]+(?:\.[a-z0-9*-]+)+", "[EMAIL]"),
-        new("user folders", @"([a-z]:(?:\\+|/+)(?:users|documents and settings)(?:\\+|/+))(?!\[USER\])[^\\/:*?""<>|\r\n]+", "$1[USER]"),
+        new("emails", @"[a-z0-9._%+*-]+(?:@|%40)[a-z0-9*-]+(?:\.[a-z0-9*-]+)+", "[EMAIL]", needs: ["@", "%40"]),
+        new("user folders", $@"([a-z](?::|%3A){Separator}(?:users|home|documents(?: |%20)and(?: |%20)settings){Separator})(?!\[USER\])(?:(?!%5C|%2F)[^\\/:*?""<>|\r\n])+", "$1[USER]"),
+        new("company names", @"(\bOneDrive - )(?!\[ORG\])(?:(?!%5C|%2F)[^\\/:*?""<>|\r\n])+", "$1[ORG]"),
         new("user folders", @"((?:^|[^a-z0-9.])/(?:home|users)/)(?!\[USER\])[^/\s:""']+", "$1[USER]"),
         new("IP addresses", @"(?<![0-9.a-z])(?!127\.|0\.0\.0\.0)(?:(?:25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]?)(?![0-9.])", "[IP]"),
         new("IP addresses", @"(?<![0-9a-f:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![0-9a-f:])", "[IP]")
@@ -78,35 +89,62 @@ public sealed class Redactor
         var home = Path.TrimEndingDirectorySeparator(context.HomeDirectory);
         if (home.Length > 3)
         {
-            var pattern = string.Join(@"(?:\\+|/+)", home.Split('\\', '/').Select(Regex.Escape));
-            rules.Add(new Rule("user folders", pattern + @"(?![A-Za-z0-9_])", "[HOME]"));
+            var parts = home.Split('\\', '/').Select(part => part.EndsWith(':') ? $"{Regex.Escape(part[..^1])}(?::|%3A)" : AnyForm(part));
+            rules.Add(new Rule("user folders", $"{string.Join(Separator, parts)}(?![A-Za-z0-9_])", "[HOME]", keepPlaceholders: true));
+        }
+
+        foreach (var host in context.ServerAddresses.Select(FindHost).OfType<string>())
+        {
+            rules.Add(new Rule("server addresses", $@"{HostStart}(?:[a-z0-9-]+\.)*{Regex.Escape(host)}(?![A-Za-z0-9-])", "[SERVER]", keepPlaceholders: true));
         }
 
         AddName(rules, context.UserName, "[USER]");
         AddName(rules, context.MachineName, "[PC]");
+        foreach (var name in context.SteamNames)
+        {
+            AddName(rules, name, "[STEAM-NAME]");
+        }
+
         rules.AddRange(GeneralRules);
         _rules = [.. rules];
     }
 
     public RedactionResult Redact(string text)
     {
-        var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        var output = new StringBuilder(text.Length);
+        var totals = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var lines = text.ReplaceLineEndings("\n").Split('\n');
-        for (var index = 0; index < lines.Length; index++)
+        if (lines.Length <= LinesPerWorker)
         {
-            if (index > 0)
+            RedactLines(lines, 0, lines.Length, totals);
+        }
+        else
+        {
+            Parallel.ForEach(Partitioner.Create(0, lines.Length, LinesPerWorker), range =>
             {
-                output.Append('\n');
-            }
-
-            output.Append(RedactLine(lines[index], counts));
+                var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                RedactLines(lines, range.Item1, range.Item2, counts);
+                lock (totals)
+                {
+                    foreach (var (category, count) in counts)
+                    {
+                        totals[category] = totals.GetValueOrDefault(category) + count;
+                    }
+                }
+            });
         }
 
-        return new RedactionResult(output.ToString(), counts);
+        return new RedactionResult(string.Join('\n', lines), totals);
     }
 
     public bool IsClean(string text) => string.Equals(Redact(text).Text, text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+    private void RedactLines(string[] lines, int start, int end, SortedDictionary<string, int> counts)
+    {
+        for (var index = start; index < end; index++)
+        {
+            lines[index] = RedactLine(lines[index], counts);
+        }
+    }
 
     private string RedactLine(string line, SortedDictionary<string, int> counts)
     {
@@ -135,8 +173,7 @@ public sealed class Redactor
     {
         foreach (var rule in _rules)
         {
-            var matches = counts is null ? 0 : rule.Expression.Count(line);
-            var replaced = rule.Expression.Replace(line, rule.Replacement);
+            var (replaced, matches) = rule.Apply(line);
             if (counts is not null && replaced != line)
             {
                 counts[rule.Category] = counts.GetValueOrDefault(rule.Category) + matches;
@@ -154,20 +191,56 @@ public sealed class Redactor
         return WithheldLine;
     }
 
+    private static string? FindHost(string address)
+    {
+        var host = Uri.TryCreate(address.Contains("://", StringComparison.Ordinal) ? address : $"https://{address}", UriKind.Absolute, out var uri)
+            ? uri.IdnHost
+            : null;
+        return host is { Length: >= 4 } && uri is { IsLoopback: false, HostNameType: UriHostNameType.Dns } ? host : null;
+    }
+
     private static void AddName(List<Rule> rules, string name, string replacement)
     {
         if (name.Length >= 3)
         {
-            rules.Add(new Rule("names", $"(?<![A-Za-z0-9]){Regex.Escape(name)}(?![A-Za-z0-9])", replacement));
+            rules.Add(new Rule("names", $"{WordStart}{AnyForm(name)}(?![A-Za-z0-9])", replacement, keepPlaceholders: true));
         }
     }
 
-    private sealed class Rule(string category, string pattern, string replacement)
+    private static string AnyForm(string text)
     {
+        var forms = new[] { text, Uri.EscapeDataString(text), text.Replace(' ', '+'), JsonEncodedText.Encode(text).ToString() };
+        return $"(?:{string.Join('|', forms.Distinct(StringComparer.Ordinal).Select(Regex.Escape))})";
+    }
+
+    private sealed class Rule(string category, string pattern, string replacement, bool keepPlaceholders = false, string[]? needs = null)
+    {
+        private const string Placeholder =
+            @"(?<placeholder>\[(?:HOME|USER|PC|SERVER|STEAM-NAME|STEAM-ID|PHOTON-KEY|TOKEN|REDACTED|TICKET|ID|EMAIL|ORG|IP|LINE-WITHHELD)\])";
+
+        private readonly Regex _expression = new(keepPlaceholders ? $"(?-i:{Placeholder})|{pattern}" : pattern, Options, Timeout);
+
         public string Category { get; } = category;
 
-        public string Replacement { get; } = replacement;
+        public (string Text, int Matches) Apply(string line)
+        {
+            if (needs is not null && !needs.Any(text => line.Contains(text, StringComparison.OrdinalIgnoreCase)))
+            {
+                return (line, 0);
+            }
 
-        public Regex Expression { get; } = new(pattern, Options, Timeout);
+            var matches = 0;
+            var text = _expression.Replace(line, match =>
+            {
+                if (match.Groups["placeholder"].Success)
+                {
+                    return match.Value;
+                }
+
+                matches++;
+                return keepPlaceholders ? replacement : match.Result(replacement);
+            });
+            return (text, matches);
+        }
     }
 }

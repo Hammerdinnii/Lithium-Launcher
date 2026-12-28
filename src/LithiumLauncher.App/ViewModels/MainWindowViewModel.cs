@@ -17,9 +17,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _services = services;
         Setup = new SetupViewModel(services);
-        Settings = new SettingsViewModel(services, shell, () => Setup.LastReport);
+        Support = new SupportViewModel(services, shell, () => Setup.LastReport);
+        Settings = new SettingsViewModel(services, shell, Support);
         Trust = new TrustViewModel(services, shell);
-        Play = new PlayViewModel(services, Setup, () => SelectedPage = Pages!.First(page => page.Content == Setup));
+        Play = new PlayViewModel(services, Setup, Support, () => SelectedPage = Pages!.First(page => page.Content == Setup));
         Pages =
         [
             new NavigationItem("Play", "IconPlay", Play),
@@ -45,6 +46,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public PlayViewModel Play { get; }
 
     public SetupViewModel Setup { get; }
+
+    public SupportViewModel Support { get; }
 
     public SettingsViewModel Settings { get; }
 

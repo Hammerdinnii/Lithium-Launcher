@@ -7,6 +7,7 @@ using LithiumLauncher.Core;
 using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
+using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Trust;
 
@@ -60,10 +61,15 @@ public sealed partial class PlayViewModel : ObservableObject
     [ObservableProperty]
     private bool _showModes;
 
-    public PlayViewModel(AppServices services, SetupViewModel setup, Action openDetails)
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGameProblem), nameof(GameProblemTitle), nameof(GameProblemMessage))]
+    private GameProblem? _gameProblem;
+
+    public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, Action openDetails)
     {
         _services = services;
         _setup = setup;
+        Support = support;
         _openDetails = openDetails;
         setup.Inspected += (_, report) =>
         {
@@ -93,6 +99,14 @@ public sealed partial class PlayViewModel : ObservableObject
     }
 
     public string BuildLabel => $"Build {_services.Manifest.Game.Label}";
+
+    public SupportViewModel Support { get; }
+
+    public bool HasGameProblem => GameProblem is not null;
+
+    public string? GameProblemTitle => GameProblem?.Title;
+
+    public string? GameProblemMessage => GameProblem?.Message;
 
     public bool IsInstalling => Stage == PlayStage.Installing;
 
@@ -188,21 +202,38 @@ public sealed partial class PlayViewModel : ObservableObject
     [RelayCommand]
     private void OpenDetails() => _openDetails();
 
+    [RelayCommand(CanExecute = nameof(CanRepairGame))]
+    private Task RepairGameAsync()
+    {
+        DismissGameProblem();
+        return _setup.RepairCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void DismissGameProblem()
+    {
+        GameProblem = null;
+        Support.Clear();
+    }
+
+    private bool CanRepairGame() => !_isRunning && !_isLaunching && !_setup.IsBusy;
+
     private bool CanUsePrimary() => Stage is PlayStage.Install or PlayStage.Ready;
 
     private async Task PlayAsync()
     {
         _launchError = null;
+        DismissGameProblem();
         _isLaunching = true;
         Refresh();
         try
         {
-            using var process = await _services.Launcher.StartAsync(_services.Config);
+            var config = _services.Config;
+            using var session = await Task.Run(() => _services.Launcher.StartAsync(config));
             _isLaunching = false;
             _isRunning = true;
             Refresh();
-            await process.WaitForExitAsync(_polling.Token);
-            _services.Log.Info($"launch: game closed with code {process.ExitCode}");
+            await _services.WatchGameAsync(session, new Progress<GameProblem>(problem => GameProblem = problem), _polling.Token);
         }
         catch (OperationCanceledException)
         {
@@ -219,7 +250,7 @@ public sealed partial class PlayViewModel : ObservableObject
             Refresh();
         }
 
-        if (_launchError is not null)
+        if (_launchError is not null || GameProblem is not null)
         {
             await _setup.InspectAsync();
         }
@@ -238,6 +269,7 @@ public sealed partial class PlayViewModel : ObservableObject
                 break;
             case nameof(SetupViewModel.IsBusy):
                 _launchError = null;
+                GameProblem = _setup.IsBusy ? null : GameProblem;
                 Refresh();
                 break;
             case nameof(SetupViewModel.Failure):
@@ -264,6 +296,7 @@ public sealed partial class PlayViewModel : ObservableObject
         TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;
         Hint = problem ?? DescribeStage();
         PrimaryCommand.NotifyCanExecuteChanged();
+        RepairGameCommand.NotifyCanExecuteChanged();
     }
 
     private PlayStage FindStage()

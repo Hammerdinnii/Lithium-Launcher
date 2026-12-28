@@ -133,3 +133,26 @@ Lost connections count only when the tool gives up, because it often recovers by
 After an install, the launcher writes `.lithium-launcher.json` into the game folder. It lists the libraries that were put there. When one is gone later, the launcher says so and offers **Repair Missing Files**.
 
 The launcher cannot know who removed a file, so it says "antivirus tools sometimes remove files like this one" and nothing stronger. It does not suggest turning antivirus off or excluding the whole folder.
+
+## 25. Noticing crashes
+
+The Play page shows a recovery banner in two cases: the game closed with an error code in the first 20 seconds, or its log contains a line that means LithiumRR cannot work. The log lines were taken from the pinned BepInEx build itself, so ordinary warnings from the game or from other plugins do not trigger it.
+
+A connection error in the log is only reported when the launcher also cannot reach the server. The game retries by itself, so one failed request means little.
+
+The old `LogOutput.log` is renamed to `LogOutput.previous.log` before each start. Without that, an error from yesterday could be blamed for a problem today.
+
+An error code after more than 20 seconds is not reported on its own, because Rec Room can also end with one when a player closes it. The code is still in the launcher log.
+
+The causes are ordered from most to least certain: missing files, then the log, then a missing Windows component, then VR software, then the server. When none fits, the banner says so and shows the code.
+
+## 26. What support bundles remove
+
+- Photon App IDs from every source: the player's own values, the server's answer, its saved copy, and the built-in values.
+- The server address, because it is not public during private testing. The saved server answer and the settings file are never part of the bundle.
+- Names and folders also in the forms used inside web addresses and JSON, such as `Marta%20Quill`.
+- The Steam account name and profile name. They come from the two registry values where the Steam app keeps the last used names. They are read only while exporting and are never saved. The launcher does not open Steam's account files.
+
+A Windows account called "User" used to make the check withhold every line that contained that word. The replacement text itself is now skipped, so those lines survive.
+
+After the removal, the whole bundle is checked again. If a second pass would still change anything, no file is written.
