@@ -60,7 +60,7 @@ Screen and VR modes use `+mode:screen` and `+mode:vr`, which players documented 
 
 ## 11. Avalonia 11.3
 
-Avalonia 12 ships source generators that need a newer compiler than the .NET 8 SDK has, so it does not build on .NET 8. The launcher uses 11.3.24. Avalonia's build-time telemetry is replaced with an empty target in `Directory.Build.targets`.
+The launcher uses Avalonia 11.3.24. Avalonia 12 needs a newer compiler than the .NET 8 SDK has, which the project used at first. It would build with .NET 10, but a new major version of the window toolkit is not worth the risk right before launch. Avalonia's build-time telemetry is replaced with an empty target in `Directory.Build.targets`.
 
 ## 12. A plain single-file build
 
@@ -183,3 +183,11 @@ A clean reinstall deletes a folder only when all of this is true:
 A game folder that existed before is therefore never deleted, even when the launcher installed files into it.
 
 The folder is renamed first and then deleted. If the game or another program still has a file open, the rename fails and nothing is lost. Links inside the folder are removed without following them.
+
+## 30. .NET 10
+
+Microsoft stopped fixing .NET 8 on 10 November 2026. The launcher carries its own copy of .NET, so players would have received a version without security fixes. .NET 10 has long-term support until November 2028.
+
+The change is one line in `Directory.Build.props`, one in `global.json`, and one in each workflow. All tests passed on both versions, and both published files opened their window under Wine. The `.exe` grew from 95 to 101 MB. Players do not need to install anything. Building it needs the .NET 10 SDK.
+
+To go back, revert the commit "Move to .NET 10".
