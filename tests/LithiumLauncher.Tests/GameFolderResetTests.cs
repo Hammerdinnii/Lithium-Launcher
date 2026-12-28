@@ -86,6 +86,8 @@ public sealed class GameFolderResetTests : IDisposable
             null,
             "",
             "Game",
+            @"\\?\C:\Windows",
+            @"\\.\C:\Games",
             Path.GetPathRoot(_workspace.Root),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             Path.GetDirectoryName(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),

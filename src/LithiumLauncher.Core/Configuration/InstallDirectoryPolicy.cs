@@ -16,6 +16,11 @@ public static class InstallDirectoryPolicy
             return "The install folder must be a full path.";
         }
 
+        if (directory.StartsWith(@"\\?\", StringComparison.Ordinal) || directory.StartsWith(@"\\.\", StringComparison.Ordinal))
+        {
+            return "That folder path is not valid.";
+        }
+
         string full;
         try
         {

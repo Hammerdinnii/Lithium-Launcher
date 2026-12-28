@@ -106,10 +106,15 @@ Test builds say so on the **Verify Trust** page and show no GitHub links.
 
 ### Go public
 
-1. Delete any private test releases and their tags. They have no attestation.
-2. Check **Actions** and delete runs you do not want people to see. Old logs become public too.
-3. Make the repository public: **Settings**, then **General**, then **Danger Zone**.
-4. Release `v0.1.0` as described below. Attestations and the public Verify Trust page turn on by themselves.
+This takes about two minutes. The code is ready for it: the release workflow notices by itself that the repository is public.
+
+1. Merge the open pull request into `main`, so that visitors see the README, licence, and security policy.
+2. Delete old branches, private test releases, and their tags. Test releases have no attestation.
+3. Open **Actions** and delete runs you do not want people to see. Old logs become public too.
+4. Check that the secret `LITHIUM_SERVER_URL` is set. Without it, players have to type the server address.
+5. Make the repository public: **Settings**, then **General**, then **Danger Zone**.
+6. Turn on **Private vulnerability reporting** in the security section of **Settings**. [`SECURITY.md`](SECURITY.md) sends people there.
+7. Release `v0.1.0` as described below. Attestations and the public Verify Trust page turn on by themselves.
 
 ### Release a new version from the browser
 
@@ -142,7 +147,7 @@ dotnet test --configuration Release
 | `tests` | Unit, redaction, setup, and window tests |
 | `manifests` | Pinned components and server defaults |
 
-[`DECISIONS.md`](DECISIONS.md) explains why things work the way they do.
+[`DECISIONS.md`](DECISIONS.md) explains why things work the way they do. To report a security problem, see [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
