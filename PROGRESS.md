@@ -90,7 +90,8 @@ On 28 December 2026, on Windows 11, against the live server:
 - `SECURITY.md` and a short checklist in the README for making the repository public.
 - Every file and commit message in the Git history was searched for passwords, tokens, private keys, real Photon App IDs, Steam IDs, personal folders, personal e-mail addresses, and game files. None were found.
 - The published `.exe` was started under Wine 10 and opened its window.
-- 512 tests.
+- Support bundles also remove secrets inside web-encoded and nested JSON text.
+- 527 tests.
 
 ## Not tested yet
 

@@ -38,12 +38,16 @@ public sealed class Redactor
     private const string Separator = @"(?:\\+|/+|%5C|%2F)+";
     private const string WordStart = "(?:(?<=%[0-9A-F]{2})|(?<![A-Za-z0-9]))";
     private const string HostStart = "(?:(?<=%[0-9A-F]{2})|(?<![A-Za-z0-9.-]))";
+    private const string Percent = "%(?:25)*";
+    private const string Quote = @"\\*(?:[""']|u002[27])";
+    private const string WebQuote = $"(?:(?:{Percent}5C)*{Percent}2[27]|(?:{Percent}5C)+u002[27])";
+    private const string WebSpace = $@"(?:\+|{Percent}(?:20|09))*";
     private const RegexOptions Options = RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Compiled;
 
     private const string SensitiveKeys =
         "pass(?:word|wd|phrase)|pwd|secret|token|ticket|credential|api[ _-]?key|auth[ _-]?(?:key|code|data|session|value)"
         + "|(?:app|application)[ _-]?id[ _-]?(?:realtime|voice|chat|rt)?|(?:realtime|voice|chat)[ _-]?app[ _-]?id"
-        + "|session[ _-]?(?:id|key)|device[ _-]?id|duid|hwid|platform[ _-]?(?:user[ _-]?)?id|steam[ _-]?(?:id|user|account)"
+        + "|session[ _-]?(?:id|key)|device[ _-]?id|duid|hwid|platform[ _-]?(?:auth|(?:user[ _-]?)?id)|steam[ _-]?(?:id|user|account)"
         + "|user[ _-]?name|account[ _-]?name|login|e-?mail|two[ _-]?factor|guard[ _-]?(?:code|data)|signature|nonce|cookie";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
@@ -54,7 +58,8 @@ public sealed class Redactor
         new("headers", @"\b((?:proxy-)?authorization|(?:set-)?cookie|x-[a-z0-9-]*(?:token|key|auth|ticket|signature)[a-z0-9-]*)(\\*[""']?\s*[:=]).*$", "$1$2 [REDACTED]"),
         new("headers", @"\b(bearer|basic|negotiate)\s+[A-Za-z0-9._~+/=-]{6,}", "$1 [REDACTED]"),
         new("url credentials", @"(://)[^/\s:@]+:[^/\s@]+@", "$1[REDACTED]@"),
-        new("secrets", $@"(?<key>(?:{SensitiveKeys})[a-z0-9_.-]*\\*[""']?\s*[:=]\s*)(?:(?<quote>\\*[""'])(?!\[REDACTED\]).*?\k<quote>|(?!\\*[""']|\[)[^\s,;&}}\]""']+)", "${key}[REDACTED]"),
+        new("secrets", $@"(?<key>(?:{SensitiveKeys})[a-z0-9_.-]*(?:{Quote}|\\*)\s*[:=]\s*)(?:(?<quote>{Quote})(?!\[REDACTED\])(?:(?!(?<!\\)\k<quote>).)*(?:\k<quote>)?|(?!{Quote}|\[)[^\s,;&}}\]""']+)", "${key}[REDACTED]"),
+        new("secrets", $@"(?<key>(?:{SensitiveKeys})[a-z0-9_.-]*{WebSpace}(?:{WebQuote}{WebSpace})?(?<depth>{Percent})(?:3A|3D){WebSpace})(?:(?<=3A{WebSpace})(?<quote>{WebQuote})(?!\[REDACTED\])(?:(?!(?<!5C)\k<quote>)[^\s&""'])+|(?!(?<=3A{WebSpace}){WebQuote}|\[)(?:(?!\k<depth>26)[^\s,;&}}\]""'])+)", "${key}${quote}[REDACTED]", needs: ["%"]),
         new("Steam IDs", @"(?<![0-9])7656119[0-9]{10}(?![0-9])", "[STEAM-ID]"),
         new("Steam IDs", @"\bSTEAM_[0-5]:[01]:[0-9]+", "[STEAM-ID]"),
         new("Steam IDs", @"\[?\b[UGIMPCgTLca]:[0-5]:[0-9]{3,}(?::[0-9]+)?\]?", "[STEAM-ID]"),

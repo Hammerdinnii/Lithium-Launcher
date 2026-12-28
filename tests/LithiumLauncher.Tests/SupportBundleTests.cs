@@ -77,6 +77,20 @@ public sealed class SupportBundleTests : IDisposable
         { @"Wine path Z:\home\wineuser\game", "wineuser" },
         { @"Saved to E:\OneDrive - Quill Widgets Ltd\Desktop\bundle.zip", "Quill Widgets" },
         { "contact marta%40quill.test", "quill.test" },
+        { "body=%7B%22Ticket%22%3A%2214000000AF3C%22%7D", "14000000AF3C" },
+        { "body=%7B%22password%22%3A%20%22two%20words%22%2C%22x%22%3A1%7D", "words" },
+        { "body=%7B%5C%22password%5C%22%3A%5C%22hunter2%5C%22%7D", "hunter2" },
+        { "body=%7B%22password%22%3A%22hunter%5C%22two%22%7D", "two" },
+        { "body=%257B%2522refresh_token%2522%253A%2522opaque-twice%2522%257D", "opaque-twice" },
+        { "next=%2Flogin%3Fpassword%3Dit%27s%20zebra%26x%3D1", "zebra" },
+        { "grant_type=cached_login&platform_auth=shortvalue7&x=1", "shortvalue7" },
+        { "body=%7B%22password%22%3A%22it%27s%20zebra%22%7D", "zebra" },
+        { "next=%2Flogin%3Fpassword%3Dkey%2526zebra%26x%3D1", "zebra" },
+        { "next=%2Flogin%3Fpassword%3D%2522key%2522zebra%26x%3D1", "zebra" },
+        { "body=%7B%5Cu0022password%5Cu0022%3A%5Cu0022hunter2%5Cu0022%7D", "hunter2" },
+        { @"{""inner"":""{\u0022password\u0022:\u0022two words\u0022}""}", "words" },
+        { @"{""password"":""hunter\""zebra"",""x"":1}", "zebra" },
+        { "{\"password\":\"cut off zebra", "zebra" },
         { "Logged in as quill_plays", "quill_plays" },
         { "Welcome back, Captain Quill!", "Captain Quill" },
         { "GET https://community.quill-server.test/launcher/config.json", "quill-server" },
@@ -107,6 +121,7 @@ public sealed class SupportBundleTests : IDisposable
     [InlineData("2026-12-28 10:11:12.345Z INFO setup GameFiles: Checking")]
     [InlineData("Expected 41c9e9f0df54b3ad02e67a11726756e5c73283bd7c2e1b04acfa5ae4c2ed3767")]
     [InlineData("Listening on 127.0.0.1")]
+    [InlineData("GET /rooms?filter=%23community%20rooms%3A%22new%22&page=2")]
     [InlineData("System.NullReferenceException: Object reference not set to an instance of an object")]
     [InlineData("   at LithiumLauncher.Core.Install.InstallPipeline.RunAsync()")]
     public void UsefulLogLinesSurvive(string line) => Assert.Equal(line, new Redactor(Context).Redact(line).Text);
