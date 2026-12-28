@@ -1,4 +1,5 @@
 using LithiumLauncher.Core.Configuration;
+using LithiumLauncher.Core.Install;
 
 namespace LithiumLauncher.Core.Redirector;
 
@@ -13,7 +14,7 @@ public static class RedirectorConfig
         var evaluation = ServerUrlPolicy.Evaluate(config.ServerUrl);
         if (!evaluation.IsUsable)
         {
-            throw new LauncherException(evaluation.Error ?? "Set the LithiumRR server address in Settings first.");
+            throw new LauncherException(evaluation.Error ?? SetupInspector.ServerMissing);
         }
 
         return

@@ -1,23 +1,38 @@
+using System.ComponentModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LithiumLauncher.App.Services;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Configuration;
+using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Status;
 
 namespace LithiumLauncher.App.ViewModels;
+
+public enum PlayStage
+{
+    Checking,
+    Install,
+    Installing,
+    Waiting,
+    Ready,
+    Playing
+}
 
 public sealed partial class PlayViewModel : ObservableObject
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
 
     private readonly AppServices _services;
-    private readonly Action _openSetup;
-    private readonly Action _openSettings;
+    private readonly SetupViewModel _setup;
+    private readonly Action _openDetails;
     private readonly CancellationTokenSource _polling = new();
-    private SetupReport? _setup;
+    private SetupReport? _report;
+    private string? _launchError;
+    private bool _isLaunching;
+    private bool _isRunning;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusLabel), nameof(StatusMessage), nameof(IsOnline), nameof(IsTroubled), nameof(PlayersText), nameof(PlayersCaption))]
@@ -25,31 +40,39 @@ public sealed partial class PlayViewModel : ObservableObject
     private ServerStatus? _status;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayLabel), nameof(PlayHint))]
-    private bool _isReady;
+    [NotifyPropertyChangedFor(nameof(IsInstalling), nameof(IsReady))]
+    private PlayStage _stage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayLabel), nameof(PlayHint))]
-    private bool _isChecking = true;
+    private string _primaryLabel = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayLabel), nameof(PlayHint))]
-    private bool _isRunning;
+    private string _hint = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayHint))]
-    private string? _launchError;
+    private bool _hasProblem;
 
-    public PlayViewModel(AppServices services, Action openSetup, Action openSettings)
+    [ObservableProperty]
+    private bool _showModes;
+
+    public PlayViewModel(AppServices services, SetupViewModel setup, Action openDetails)
     {
         _services = services;
-        _openSetup = openSetup;
-        _openSettings = openSettings;
+        _setup = setup;
+        _openDetails = openDetails;
+        setup.Inspected += (_, report) =>
+        {
+            _report = report;
+            Refresh();
+        };
+        setup.PropertyChanged += OnSetupChanged;
         services.ConfigChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(IsScreenMode));
             OnPropertyChanged(nameof(IsVrMode));
+            Refresh();
         };
+        Refresh();
     }
 
     public bool IsScreenMode
@@ -66,13 +89,27 @@ public sealed partial class PlayViewModel : ObservableObject
 
     public string BuildLabel => $"Build {_services.Manifest.Game.Label}";
 
-    public string PlayLabel => IsRunning ? "Playing" : IsReady || IsChecking ? "Play" : "Set up";
+    public bool IsInstalling => Stage == PlayStage.Installing;
 
-    public string PlayHint => LaunchError
-        ?? (IsRunning ? "Rec Room is running."
-            : IsChecking ? "Checking your files…"
-            : IsReady ? "Files verified. Ready to go."
-            : _setup?.FirstProblem?.Message ?? "Setup is needed before you can play.");
+    public bool IsReady => Stage == PlayStage.Ready;
+
+    public double ProgressValue => _setup.Overall * 100;
+
+    public string ProgressText => $"{ProgressValue.ToString("0", CultureInfo.InvariantCulture)}%";
+
+    public string ActivityText => _setup.Activity switch
+    {
+        InstallActivity.SigningIn => "Waiting for you to sign in to Steam…",
+        InstallActivity.DownloadingGame => "Downloading Rec Room from Steam…",
+        InstallActivity.CheckingGame => "Checking the game files…",
+        InstallActivity.AddingFiles => "Adding the LithiumRR files…",
+        InstallActivity.Finishing => "Almost done…",
+        _ => "Getting ready…"
+    };
+
+    public IAsyncRelayCommand InstallCommand => _setup.StartCommand;
+
+    public IRelayCommand CancelCommand => _setup.CancelCommand;
 
     public string StatusLabel => Status?.State switch
     {
@@ -112,19 +149,9 @@ public sealed partial class PlayViewModel : ObservableObject
 
     public string ChallengeEmptyText => Status?.State switch
     {
-        ServerState.NotConfigured => "Add your server address in Settings to see the current challenge.",
         ServerState.Online => "No challenge is running this week.",
         _ => "The challenge appears here when the server is online."
     };
-
-    public void ApplySetup(SetupReport report)
-    {
-        _setup = report;
-        IsChecking = false;
-        IsReady = report.IsReady;
-        OnPropertyChanged(nameof(PlayHint));
-        PlayCommand.NotifyCanExecuteChanged();
-    }
 
     public async Task StartPollingAsync()
     {
@@ -138,59 +165,164 @@ public sealed partial class PlayViewModel : ObservableObject
     {
         try
         {
-            Status = await _services.Status.GetStatusAsync(_services.Config.ServerUrl, _polling.Token);
+            var status = _services.Status.GetStatusAsync(_services.Config.ServerUrl, _polling.Token);
+            await Task.WhenAll(status, _services.RefreshRemoteConfigAsync(_polling.Token));
+            Status = await status;
+            Refresh();
         }
         catch (OperationCanceledException)
         {
         }
     }
 
-    [RelayCommand(CanExecute = nameof(CanPlay))]
+    [RelayCommand(CanExecute = nameof(CanUsePrimary))]
+    private Task PrimaryAsync() => Stage == PlayStage.Install ? InstallCommand.ExecuteAsync(null) : PlayAsync();
+
+    [RelayCommand]
+    private void OpenDetails() => _openDetails();
+
+    private bool CanUsePrimary() => Stage is PlayStage.Install or PlayStage.Ready;
+
     private async Task PlayAsync()
     {
-        LaunchError = null;
-        if (!IsReady)
-        {
-            _openSetup();
-            return;
-        }
-
-        IsChecking = true;
+        _launchError = null;
+        _isLaunching = true;
+        Refresh();
         try
         {
             using var process = await _services.Launcher.StartAsync(_services.Config);
-            IsChecking = false;
-            IsRunning = true;
-            PlayCommand.NotifyCanExecuteChanged();
+            _isLaunching = false;
+            _isRunning = true;
+            Refresh();
             await process.WaitForExitAsync(_polling.Token);
             _services.Log.Info($"launch: game closed with code {process.ExitCode}");
         }
         catch (OperationCanceledException)
         {
         }
-        catch (Exception exception) when (exception is LauncherException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is LauncherException or IOException or UnauthorizedAccessException or Win32Exception)
         {
             _services.Log.Error("launch failed", exception);
-            LaunchError = exception is LauncherException ? exception.Message : "The game could not be started. Run Verify & Repair and try again.";
+            _launchError = exception is LauncherException ? exception.Message : "The game could not be started. Open Repair & Details and run a repair.";
         }
         finally
         {
-            IsChecking = false;
-            IsRunning = false;
-            PlayCommand.NotifyCanExecuteChanged();
+            _isLaunching = false;
+            _isRunning = false;
+            Refresh();
+        }
+
+        if (_launchError is not null)
+        {
+            await _setup.InspectAsync();
         }
     }
 
-    [RelayCommand]
-    private void OpenSettings() => _openSettings();
+    private void OnSetupChanged(object? sender, PropertyChangedEventArgs arguments)
+    {
+        switch (arguments.PropertyName)
+        {
+            case nameof(SetupViewModel.Overall):
+                OnPropertyChanged(nameof(ProgressValue));
+                OnPropertyChanged(nameof(ProgressText));
+                break;
+            case nameof(SetupViewModel.Activity):
+                OnPropertyChanged(nameof(ActivityText));
+                break;
+            case nameof(SetupViewModel.IsBusy):
+                _launchError = null;
+                Refresh();
+                break;
+            case nameof(SetupViewModel.Failure):
+                Refresh();
+                break;
+        }
+    }
 
-    private bool CanPlay() => !IsChecking && !IsRunning;
+    private void Refresh()
+    {
+        Stage = FindStage();
+        ShowModes = _report?.IsInstalled == true && Stage != PlayStage.Installing;
+        PrimaryLabel = Stage switch
+        {
+            PlayStage.Install => _report?.Install.IsValid == true ? "Finish install" : "Install LithiumRR",
+            PlayStage.Checking when _report is null => "Checking…",
+            PlayStage.Playing => "Playing",
+            _ => "Play"
+        };
+        var problem = _launchError ?? (Stage is PlayStage.Install or PlayStage.Checking ? _setup.Failure : null);
+        HasProblem = problem is not null;
+        Hint = problem ?? DescribeStage();
+        PrimaryCommand.NotifyCanExecuteChanged();
+    }
+
+    private PlayStage FindStage()
+    {
+        if (_setup.IsBusy)
+        {
+            return PlayStage.Installing;
+        }
+
+        if (_isRunning)
+        {
+            return PlayStage.Playing;
+        }
+
+        if (_isLaunching || _report is null)
+        {
+            return PlayStage.Checking;
+        }
+
+        if (!_report.IsInstalled)
+        {
+            return PlayStage.Install;
+        }
+
+        return _services.CanConnect ? PlayStage.Ready
+            : _services.HasAskedServer ? PlayStage.Waiting
+            : PlayStage.Checking;
+    }
+
+    private string DescribeStage() => Stage switch
+    {
+        PlayStage.Install => DescribeInstall(),
+        PlayStage.Waiting => DescribeWaiting(),
+        PlayStage.Ready => "Files verified. Ready to go.",
+        PlayStage.Playing => "Rec Room is running.",
+        PlayStage.Checking when _report?.IsInstalled == true && !_services.CanConnect => "Asking the server…",
+        _ => "Checking your files…"
+    };
+
+    private string DescribeInstall()
+    {
+        var hint = _report!.Install.State switch
+        {
+            GameInstallState.NotInstalled => "Downloads the game with your own Steam account, then sets up everything for you.",
+            GameInstallState.Valid => "The game is downloaded. A few LithiumRR files still need to be added or replaced.",
+            _ => _report.Install.Summary
+        };
+        return _services.HasAskedServer && Status?.State == ServerState.Online && !_services.CanConnect
+            ? $"{hint}\n{SetupInspector.MultiplayerPending} You can install now and play once it is ready."
+            : hint;
+    }
+
+    private string DescribeWaiting()
+    {
+        if (!ServerUrlPolicy.Evaluate(_services.Config.ServerUrl).IsUsable)
+        {
+            return SetupInspector.ServerMissing;
+        }
+
+        return Status?.State == ServerState.Offline
+            ? "The LithiumRR server cannot be reached right now. Play unlocks by itself when it is back."
+            : $"{SetupInspector.MultiplayerPending} Play unlocks by itself as soon as it is ready.";
+    }
 
     private void SelectMode(bool selected, LaunchMode mode)
     {
         if (selected && _services.Config.LaunchMode != mode)
         {
-            _services.SaveConfig(_services.Config with { LaunchMode = mode });
+            _services.SaveOverrides(_services.Overrides with { LaunchMode = mode });
         }
     }
 

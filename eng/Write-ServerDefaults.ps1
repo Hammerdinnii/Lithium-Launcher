@@ -18,5 +18,5 @@ if ($env:SERVER_URL -or $env:REALTIME -or $env:VOICE -or $env:CHAT) {
 $defaults = Get-Content $source -Raw | ConvertFrom-Json
 $values = $defaults.serverUrl, $defaults.photon.realtimeAppId, $defaults.photon.voiceAppId, $defaults.photon.chatAppId
 if ($values | Where-Object { -not $_ }) {
-    Write-Output '::warning title=Server defaults are not complete::Players will have to enter the missing server address or Photon App IDs in Settings.'
+    Write-Output '::warning title=Server defaults are not complete::Players will have to enter a missing server address in Settings. Missing Photon App IDs come from /launcher/config.json on the server.'
 }

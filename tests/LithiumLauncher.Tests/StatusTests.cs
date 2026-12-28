@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using LithiumLauncher.Core;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Tests.Support;
 
@@ -203,7 +204,7 @@ public sealed class StatusTests
     [Fact]
     public async Task OversizedResponseIsRefused()
     {
-        var huge = $$"""{"online":true,"message":"{{new string('x', LithiumStatusClient.MaxResponseBytes)}}"}""";
+        var huge = $$"""{"online":true,"message":"{{new string('x', LauncherHttp.MaxStatusResponseBytes)}}"}""";
 
         Assert.Equal(ServerState.Offline, (await GetAsync(new StubHttpHandler().Json($"{Server}/status.json", huge))).State);
     }

@@ -14,10 +14,10 @@ You need Windows 10 or 11 (64-bit) and a Steam account that has Rec Room in its 
 1. Open [Releases](https://github.com/Hammerdinnii/Lithium-Launcher/releases/latest) and download `LithiumRR-Launcher-win-x64.exe`.
 2. [Check your download](#check-your-download).
 3. Run it. There is no installer.
-4. Click **Set up** and sign in to Steam when asked. The launcher does the rest.
-5. Choose **Screen** or **VR**, then click **Play**.
+4. Click **Install LithiumRR** and sign in to Steam when asked. The launcher does the rest.
+5. When the button changes to **Play**, choose **Screen** or **VR** and click it.
 
-If something breaks, open **Setup & Repair** and click **Verify & Repair Files**.
+There is nothing to configure. If something breaks, open **Repair & Details** and click **Verify & Repair Files**.
 
 ## Check your download
 
@@ -80,9 +80,9 @@ Keep these out of Git. Leave [`manifests/server-defaults.json`](manifests/server
 | `PHOTON_VOICE_APP_ID` | `00000000-0000-0000-0000-000000000000` |
 | `PHOTON_CHAT_APP_ID` | `00000000-0000-0000-0000-000000000000` |
 
-The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Without these secrets, players enter the values in **Settings**.
+The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Only `LITHIUM_SERVER_URL` is needed when your server answers `/launcher/config.json`, because the launcher gets the Photon App IDs from there. [`docs/launcher-config.md`](docs/launcher-config.md) describes that answer and which value wins.
 
-The server must answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
+The server must also answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
 
 ### Test while the repository is private
 

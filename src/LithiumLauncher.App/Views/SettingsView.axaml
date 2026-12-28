@@ -9,10 +9,6 @@
     <Border Classes="card">
       <StackPanel Spacing="18">
         <StackPanel Spacing="6">
-          <TextBlock Text="Server address" FontWeight="Medium" />
-          <TextBox Text="{Binding ServerUrl}" Watermark="https://" AutomationProperties.Name="Server address" />
-        </StackPanel>
-        <StackPanel Spacing="6">
           <TextBlock Text="Install folder" FontWeight="Medium" />
           <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
             <TextBox Text="{Binding InstallDirectory}" AutomationProperties.Name="Install folder" />
@@ -21,20 +17,35 @@
           </Grid>
         </StackPanel>
         <StackPanel Spacing="6">
-          <TextBlock Text="Photon App IDs" FontWeight="Medium" />
-          <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
-            <TextBlock Classes="muted" Text="Realtime" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Text="{Binding PhotonRealtime}" AutomationProperties.Name="Photon Realtime App ID" />
-            <TextBlock Grid.Row="1" Classes="muted" Text="Voice" VerticalAlignment="Center" />
-            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PhotonVoice}" AutomationProperties.Name="Photon Voice App ID" />
-            <TextBlock Grid.Row="2" Classes="muted" Text="Chat" VerticalAlignment="Center" />
-            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PhotonChat}" AutomationProperties.Name="Photon Chat App ID" />
-          </Grid>
-        </StackPanel>
-        <StackPanel Spacing="6">
           <TextBlock Text="Extra launch flags (optional)" FontWeight="Medium" />
           <TextBox Text="{Binding CustomLaunchFlags}" AutomationProperties.Name="Extra launch flags" />
         </StackPanel>
+        <Expander IsExpanded="{Binding IsAdvancedOpen}" HorizontalAlignment="Stretch">
+          <Expander.Header>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="Advanced (Custom Server)" FontWeight="Medium" />
+              <TextBlock Classes="warn" Text="In use" IsVisible="{Binding HasCustomServer}" />
+            </StackPanel>
+          </Expander.Header>
+          <StackPanel Spacing="18">
+            <TextBlock Classes="muted" Text="Leave these empty to play on LithiumRR. The launcher fills them in by itself. Change them only to join a different server." />
+            <StackPanel Spacing="6">
+              <TextBlock Text="Server address" FontWeight="Medium" />
+              <TextBox Text="{Binding ServerUrl}" Watermark="Automatic" AutomationProperties.Name="Server address" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="Photon App IDs" FontWeight="Medium" />
+              <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+                <TextBlock Classes="muted" Text="Realtime" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" Text="{Binding PhotonRealtime}" Watermark="Automatic" AutomationProperties.Name="Photon Realtime App ID" />
+                <TextBlock Grid.Row="1" Classes="muted" Text="Voice" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PhotonVoice}" Watermark="Automatic" AutomationProperties.Name="Photon Voice App ID" />
+                <TextBlock Grid.Row="2" Classes="muted" Text="Chat" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PhotonChat}" Watermark="Automatic" AutomationProperties.Name="Photon Chat App ID" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Expander>
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
           <Button Classes="primary" Content="Save settings" Command="{Binding SaveCommand}" />
           <Panel Grid.Column="1" VerticalAlignment="Center">

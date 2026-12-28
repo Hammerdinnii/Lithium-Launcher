@@ -23,9 +23,19 @@
   </UserControl.Styles>
   <StackPanel Spacing="20">
     <StackPanel Spacing="4">
-      <TextBlock Classes="title" Text="Setup &amp; Repair" />
+      <TextBlock Classes="title" Text="Repair &amp; Details" />
       <TextBlock Classes="muted" Classes.warn="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
     </StackPanel>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="muted" Text="Checks every game file and every added file, then replaces only what is wrong. It asks for Steam only if game files need to be downloaded again." />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="primary" Content="Verify &amp; Repair Files" Command="{Binding RepairCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
 
     <Border Classes="card" Padding="22,8">
       <ItemsControl ItemsSource="{Binding Steps}">
@@ -61,12 +71,5 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
-
-    <StackPanel Orientation="Horizontal" Spacing="12">
-      <Button Classes="primary" Content="Start setup" Command="{Binding StartCommand}" IsVisible="{Binding !IsReady}" />
-      <Button Content="Verify &amp; Repair Files" Command="{Binding RepairCommand}" />
-      <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
-    </StackPanel>
-    <TextBlock Classes="muted" MaxWidth="640" HorizontalAlignment="Left" Text="Verify &amp; Repair checks every game file and every added component. It asks for Steam only if game files need to be downloaded again." />
   </StackPanel>
 </UserControl>

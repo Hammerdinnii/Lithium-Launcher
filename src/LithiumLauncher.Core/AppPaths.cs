@@ -4,6 +4,8 @@ public sealed record AppPaths(string Root)
 {
     public string ConfigFile => Path.Combine(Root, "launcher-config.json");
 
+    public string RemoteConfigCache => Path.Combine(Root, "server-config.json");
+
     public string LogsDirectory => Path.Combine(Root, "logs");
 
     public string ComponentCache => Path.Combine(Root, "components");

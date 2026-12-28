@@ -17,22 +17,26 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         _services = services;
         Setup = new SetupViewModel(services);
-        Play = new PlayViewModel(services, () => Open(1), () => Open(2));
         Settings = new SettingsViewModel(services, shell, () => Setup.LastReport);
         Trust = new TrustViewModel(services, shell);
+        Play = new PlayViewModel(services, Setup, () => SelectedPage = Pages!.First(page => page.Content == Setup));
         Pages =
         [
             new NavigationItem("Play", "IconPlay", Play),
-            new NavigationItem("Setup & Repair", "IconSetup", Setup),
             new NavigationItem("Settings", "IconSettings", Settings),
+            new NavigationItem("Repair & Details", "IconSetup", Setup),
             new NavigationItem("Verify Trust", "IconTrust", Trust)
         ];
         _selectedPage = Pages[0];
-        Setup.Inspected += (_, report) => Play.ApplySetup(report);
+        var server = services.Config.ServerUrl;
         services.ConfigChanged += async (_, _) =>
         {
             await Setup.InspectAsync();
-            await Play.RefreshStatusAsync();
+            if (server != services.Config.ServerUrl)
+            {
+                server = services.Config.ServerUrl;
+                await Play.RefreshStatusAsync();
+            }
         };
     }
 
@@ -76,6 +80,4 @@ public sealed partial class MainWindowViewModel : ObservableObject
             trust.RefreshCommand.Execute(null);
         }
     }
-
-    private void Open(int index) => SelectedPage = Pages[index];
 }

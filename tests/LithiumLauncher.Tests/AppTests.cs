@@ -3,6 +3,7 @@ using Avalonia.VisualTree;
 using LithiumLauncher.App.ViewModels;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Configuration;
+using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Tests.Support;
 
@@ -12,19 +13,161 @@ namespace LithiumLauncher.Tests;
 public sealed class AppTests(HeadlessApp app)
 {
     [Fact]
-    public Task FirstRunExplainsWhatIsMissing() => app.RunAsync(async () =>
+    public Task NewPlayerSeesOneInstallButtonAndNoJargon() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        await AppHarness.WaitForAsync(() => harness.Main.Play.Stage == PlayStage.Install);
+
+        Assert.Equal("Install LithiumRR", harness.Main.Play.PrimaryLabel);
+        Assert.True(harness.Main.Play.PrimaryCommand.CanExecute(null));
+        Assert.False(harness.Main.Play.ShowModes);
+        AssertNoJargon(harness.VisibleText);
+        harness.Capture("play-first-run");
+    });
+
+    [Fact]
+    public Task InstallButtonDoesEverythingAndTurnsIntoPlay() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        await AppHarness.WaitForAsync(() => harness.Main.Play.Stage == PlayStage.Install);
+        var prompt = harness.Main.SteamPrompt;
+
+        var running = harness.Main.Play.PrimaryCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => prompt.IsAskingCredentials);
+        Assert.Equal(PlayStage.Installing, harness.Main.Play.Stage);
+        Assert.Same(harness.Main.Play, harness.Main.SelectedPage.Content);
+        prompt.Username = "player_one";
+        prompt.Password = "correct-horse-battery";
+        prompt.SubmitCredentialsCommand.Execute(null);
+        await running;
+
+        Assert.Null(harness.Main.Setup.Failure);
+        Assert.Equal(PlayStage.Ready, harness.Main.Play.Stage);
+        Assert.Equal("Play", harness.Main.Play.PrimaryLabel);
+        Assert.True(harness.Main.Play.ShowModes);
+        Assert.Contains(TestComponents.PhotonRealtime, ReadGameConfig(harness), StringComparison.Ordinal);
+        AssertPlayPageShows(harness, "Files verified. Ready to go.");
+        AssertNoJargon(harness.VisibleText);
+    });
+
+    [Fact]
+    public Task InstallProgressIsOneBar() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        harness.Main.Setup.Activity = InstallActivity.DownloadingGame;
+        harness.Main.Setup.Overall = 0.43;
+        harness.Main.Setup.IsBusy = true;
+
+        Assert.True(harness.Main.Play.IsInstalling);
+        Assert.Equal("43%", harness.Main.Play.ProgressText);
+        Assert.Equal("Downloading Rec Room from Steam…", harness.Main.Play.ActivityText);
+        AssertNoJargon(harness.VisibleText);
+        harness.Capture("play-installing");
+    });
+
+    [Theory]
+    [InlineData(AppHarness.NotReadyConfig)]
+    [InlineData(null)]
+    public Task PlayWaitsForTheServerAndUnlocksByItself(string? remoteConfig) => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(remoteConfig, gameInstalled: true);
+        await harness.StartAsync();
+        await AppHarness.WaitForAsync(() => harness.Main.Play.Stage == PlayStage.Install);
+        Assert.Equal("Finish install", harness.Main.Play.PrimaryLabel);
+        Assert.Contains("Multiplayer setup in progress on server", harness.Main.Play.Hint, StringComparison.Ordinal);
+
+        await harness.Main.Play.PrimaryCommand.ExecuteAsync(null);
+
+        Assert.Equal(PlayStage.Waiting, harness.Main.Play.Stage);
+        Assert.False(harness.Main.Play.PrimaryCommand.CanExecute(null));
+        Assert.False(harness.Main.Play.HasProblem);
+        Assert.Contains("Multiplayer setup in progress on server", harness.VisibleText, StringComparison.Ordinal);
+        AssertNoJargon(harness.VisibleText);
+        harness.Capture("play-waiting");
+
+        harness.SetRemoteConfig(AppHarness.ReadyConfig);
+        await harness.Main.Play.RefreshStatusAsync();
+        await AppHarness.WaitForAsync(() => harness.Main.Setup.IsReady);
+
+        Assert.Equal(PlayStage.Ready, harness.Main.Play.Stage);
+        Assert.Null(harness.Main.Setup.Failure);
+        Assert.Contains(TestComponents.PhotonVoice, ReadGameConfig(harness), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public Task FailedInstallIsExplainedOnThePlayPage() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        await AppHarness.WaitForAsync(() => harness.Main.Play.Stage == PlayStage.Install);
+
+        var running = harness.Main.Play.PrimaryCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => harness.Main.SteamPrompt.IsAskingCredentials);
+        harness.Main.Play.CancelCommand.Execute(null);
+        await running;
+
+        Assert.Equal(PlayStage.Install, harness.Main.Play.Stage);
+        Assert.True(harness.Main.Play.HasProblem);
+        Assert.Contains("cancelled", harness.Main.Play.Hint, StringComparison.Ordinal);
+        AssertPlayPageShows(harness, "Install LithiumRR");
+        Assert.True(harness.Main.Play.PrimaryCommand.CanExecute(null));
+        harness.Capture("play-problem");
+
+        harness.Main.Play.OpenDetailsCommand.Execute(null);
+        Assert.Same(harness.Main.Setup, harness.Main.SelectedPage.Content);
+    });
+
+    [Fact]
+    public Task MissingServerAddressIsReported() => app.RunAsync(async () =>
     {
         using var harness = new AppHarness(configured: false);
         await harness.StartAsync();
 
         Assert.Equal("No server set", harness.Main.Play.StatusLabel);
-        Assert.Equal("Set up", harness.Main.Play.PlayLabel);
-        harness.Capture("play-first-run");
+        Assert.Empty(harness.Http.Requests);
+    });
 
-        harness.Main.Play.PlayCommand.Execute(null);
+    [Fact]
+    public Task ServerFieldsAreHiddenUntilAdvancedIsOpened() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        harness.Open(harness.Main.Settings);
+        var settings = harness.Main.Settings;
 
-        Assert.Same(harness.Main.Setup, harness.Main.SelectedPage.Content);
-        harness.Capture("setup-first-run");
+        Assert.False(settings.IsAdvancedOpen);
+        Assert.False(settings.HasCustomServer);
+        Assert.Contains("Advanced (Custom Server)", harness.VisibleText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Photon App IDs\nRealtime", harness.VisibleText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Server address", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("settings");
+
+        settings.IsAdvancedOpen = true;
+        Assert.Contains("Photon App IDs\nRealtime", harness.VisibleText, StringComparison.Ordinal);
+        Assert.Contains("Server address", harness.VisibleText, StringComparison.Ordinal);
+        Assert.Equal("", settings.PhotonRealtime);
+        Assert.Equal("", settings.ServerUrl);
+        harness.Capture("settings-advanced");
+    });
+
+    [Fact]
+    public Task SavingSettingsDoesNotFreezeAutomaticValues() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        Assert.Equal(TestComponents.PhotonRealtime, harness.Services.Config.Photon.RealtimeAppId);
+
+        harness.Main.Settings.CustomLaunchFlags = "-windowed";
+        harness.Main.Settings.SaveCommand.Execute(null);
+        harness.Main.Play.IsVrMode = true;
+
+        var saved = File.ReadAllText(harness.Workspace.Paths.ConfigFile);
+        Assert.Contains("-windowed", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain(TestComponents.PhotonRealtime, saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("play.lithium.test", saved, StringComparison.Ordinal);
     });
 
     [Fact]
@@ -39,14 +182,14 @@ public sealed class AppTests(HeadlessApp app)
         Assert.Null(harness.Main.Setup.Failure);
         Assert.All(harness.Main.Setup.Steps, step => Assert.True(step.IsCompleted, step.Message));
         Assert.True(harness.Main.Play.IsReady);
-        Assert.Equal("Play", harness.Main.Play.PlayLabel);
+        Assert.Equal("Play", harness.Main.Play.PrimaryLabel);
         Assert.Equal("Online", harness.Main.Play.StatusLabel);
         Assert.Equal("128", harness.Main.Play.PlayersText);
         Assert.Equal("Golden Trophy", harness.Main.Play.ChallengeTitle);
         harness.Capture("play-ready");
-        harness.Main.SelectedPage = harness.Main.Pages[1];
-        harness.Capture("setup-done");
-        harness.Main.SelectedPage = harness.Main.Pages[3];
+        harness.Open(harness.Main.Setup);
+        harness.Capture("details");
+        harness.Open(harness.Main.Trust);
         await AppHarness.WaitForAsync(() => harness.Main.Trust.Components.Count == 4 && harness.Main.Trust.LauncherSha256.Length == 64);
         Assert.Equal(["Verified", "Verified", "Verified", "Checked on use"], harness.Main.Trust.Components.Select(item => item.StateLabel));
         harness.Capture("trust");
@@ -57,7 +200,7 @@ public sealed class AppTests(HeadlessApp app)
     {
         using var harness = new AppHarness();
         await harness.StartAsync();
-        harness.Main.SelectedPage = harness.Main.Pages[1];
+        harness.Open(harness.Main.Setup);
         var prompt = harness.Main.SteamPrompt;
 
         var running = harness.Main.Setup.StartCommand.ExecuteAsync(null);
@@ -106,12 +249,13 @@ public sealed class AppTests(HeadlessApp app)
     {
         using var harness = new AppHarness();
         await harness.StartAsync();
-        harness.Main.SelectedPage = harness.Main.Pages[2];
+        harness.Open(harness.Main.Settings);
         var settings = harness.Main.Settings;
 
         settings.ServerUrl = "http://insecure.test";
         settings.SaveCommand.Execute(null);
         Assert.NotNull(settings.Error);
+        Assert.True(settings.IsAdvancedOpen);
         Assert.Equal("https://play.lithium.test", harness.Services.Config.ServerUrl);
         harness.Capture("settings-error");
 
@@ -163,14 +307,11 @@ public sealed class AppTests(HeadlessApp app)
     {
         using var harness = new AppHarness(publicRelease: publicRelease);
         await harness.StartAsync();
-        harness.Main.SelectedPage = harness.Main.Pages[3];
+        harness.Open(harness.Main.Trust);
         await AppHarness.WaitForAsync(() => harness.Main.Trust.LauncherSha256.Length == 64);
         harness.Capture(publicRelease ? "trust-public" : "trust-private");
 
-        var text = string.Join('\n', harness.Window.GetVisualDescendants()
-            .OfType<TextBlock>()
-            .Where(block => block.IsEffectivelyVisible)
-            .Select(block => block.Text));
+        var text = harness.VisibleText;
 
         Assert.Equal(!publicRelease, text.Contains("This is a private test build", StringComparison.Ordinal));
         Assert.Equal(publicRelease, text.Contains("GitHub", StringComparison.Ordinal));
@@ -204,4 +345,18 @@ public sealed class AppTests(HeadlessApp app)
         prompt.Close();
         Assert.Null(await request);
     });
+
+    private static string ReadGameConfig(AppHarness harness) => File.ReadAllText(Path.Combine(
+        harness.Services.Config.InstallDirectory,
+        harness.Services.Manifest.Redirector.ConfigFile!));
+
+    private static void AssertPlayPageShows(AppHarness harness, string expected)
+    {
+        Assert.Contains(expected, harness.VisibleText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Leave this window open", harness.VisibleText, StringComparison.Ordinal);
+    }
+
+    private static void AssertNoJargon(string text) => Assert.All(
+        ["Photon", "BepInEx", "redirector", "DepotDownloader", "plugin", "App ID"],
+        word => Assert.DoesNotContain(word, text, StringComparison.OrdinalIgnoreCase));
 }

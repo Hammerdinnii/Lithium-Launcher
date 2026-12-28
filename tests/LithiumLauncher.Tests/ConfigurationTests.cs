@@ -14,7 +14,7 @@ public sealed class ConfigurationTests : IDisposable
     [Fact]
     public void FirstRunUsesDefaults()
     {
-        var config = Store().Load().Config;
+        var config = Resolved();
 
         Assert.Equal("https://official.lithium.test", config.ServerUrl);
         Assert.Equal(TestComponents.PhotonRealtime, config.Photon.RealtimeAppId);
@@ -28,17 +28,17 @@ public sealed class ConfigurationTests : IDisposable
         var expected = TestComponents.Config("/games/lithium") with { LaunchMode = LaunchMode.VR, CustomLaunchFlags = "-windowed" };
         Store().Save(expected);
 
-        Assert.Equal(expected, Store().Load().Config);
+        Assert.Equal(expected, Resolved());
         Assert.Contains("\"LaunchMode\": \"VR\"", File.ReadAllText(_workspace.Paths.ConfigFile), StringComparison.Ordinal);
     }
 
     [Fact]
     public void UnchangedDefaultsAreNotFrozenIntoTheUserFile()
     {
-        Store().Save(Store().Load().Config);
+        Store().Save(Resolved());
         var moved = new ConfigStore(_workspace.Paths, Defaults with { ServerUrl = "https://moved.lithium.test" });
 
-        Assert.Equal("https://moved.lithium.test", moved.Load().Config.ServerUrl);
+        Assert.Equal("https://moved.lithium.test", moved.Resolve(moved.Load().Overrides, null).ServerUrl);
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class ConfigurationTests : IDisposable
         var result = Store().Load();
 
         Assert.NotNull(result.Warning);
-        Assert.Equal("https://official.lithium.test", result.Config.ServerUrl);
+        Assert.Equal(new LauncherConfig(), result.Overrides);
         Assert.True(File.Exists(_workspace.Paths.ConfigFile + ".invalid"));
     }
 
@@ -189,4 +189,6 @@ public sealed class ConfigurationTests : IDisposable
     public void Dispose() => _workspace.Dispose();
 
     private ConfigStore Store() => new(_workspace.Paths, Defaults);
+
+    private LauncherConfig Resolved() => Store().Resolve(Store().Load().Overrides, null);
 }

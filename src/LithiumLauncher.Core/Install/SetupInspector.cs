@@ -29,6 +29,10 @@ public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepSta
 {
     public bool IsReady => Steps.All(step => step.State == SetupState.Completed);
 
+    public bool IsInstalled => Steps
+        .Where(step => step.Step is SetupStep.GameFiles or SetupStep.BepInEx or SetupStep.Redirector)
+        .All(step => step.State == SetupState.Completed);
+
     public SetupStepStatus Get(SetupStep step) => Steps.First(item => item.Step == step);
 
     public SetupStepStatus? FirstProblem => Steps.FirstOrDefault(step => step.State != SetupState.Completed);
@@ -36,6 +40,9 @@ public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepSta
 
 public sealed class SetupInspector(ComponentManifest manifest, ComponentInspector components)
 {
+    public const string MultiplayerPending = "Multiplayer setup in progress on server.";
+    public const string ServerMissing = "This launcher has no server address yet. Add one in Settings, under Advanced.";
+
     private readonly InstallDetector _detector = new(manifest.Game);
 
     public async Task<SetupReport> InspectAsync(LauncherConfig config, CancellationToken cancellationToken = default)
@@ -110,12 +117,12 @@ public sealed class SetupInspector(ComponentManifest manifest, ComponentInspecto
             return new SetupStepStatus(
                 SetupStep.Configuration,
                 SetupState.NeedsAttention,
-                evaluation.Error ?? "Add the LithiumRR server address in Settings.");
+                evaluation.Error ?? ServerMissing);
         }
 
         if (!config.Photon.IsComplete)
         {
-            return new SetupStepStatus(SetupStep.Configuration, SetupState.NeedsAttention, "Add the three Photon App IDs in Settings.");
+            return new SetupStepStatus(SetupStep.Configuration, SetupState.NeedsAttention, MultiplayerPending);
         }
 
         return RedirectorConfig.IsCurrent(Path.Combine(directory, manifest.Redirector.ConfigFile!), config)

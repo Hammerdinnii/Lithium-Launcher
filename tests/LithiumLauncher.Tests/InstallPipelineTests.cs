@@ -131,6 +131,35 @@ public sealed class InstallPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task ServerThatIsNotReadyStillGetsEverythingInstalled()
+    {
+        var waiting = Config with { Photon = new PhotonSettings() };
+
+        var result = await RunAsync(waiting);
+        var report = await Inspector().InspectAsync(waiting);
+
+        Assert.Equal(SetupStep.Configuration, result.FailedStep);
+        Assert.Equal("Multiplayer setup in progress on server.", result.Message);
+        Assert.True(report.IsInstalled);
+        Assert.False(report.IsReady);
+
+        await new GameLauncher(_manifest, Inspector(), _log).SyncSettingsAsync(Config);
+        Assert.True((await Inspector().InspectAsync(Config)).IsReady);
+    }
+
+    [Fact]
+    public async Task OverallProgressOnlyMovesForwardAndFinishes()
+    {
+        await RunAsync(Config);
+
+        var overall = _progress.Select(update => update.Overall).ToArray();
+        Assert.Equal(overall.Order(), overall);
+        Assert.Equal(1, overall[^1], 6);
+        Assert.Contains(_progress, update => update.Activity == InstallActivity.DownloadingGame);
+        Assert.True(_progress.Last(update => update.Activity == InstallActivity.Preparing).Overall < 0.05);
+    }
+
+    [Fact]
     public async Task MissingServerAddressStopsAtConfiguration()
     {
         var result = await RunAsync(Config with { ServerUrl = "" });

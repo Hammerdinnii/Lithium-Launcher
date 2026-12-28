@@ -90,6 +90,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         private readonly SemaphoreSlim _promptGate = new(1, 1);
         private readonly CancellationTokenSource _abort = new();
         private readonly List<string> _sessionSecrets = [credentials.Username];
+        private readonly object _failureGate = new();
         private volatile string? _failure;
         private volatile bool _codeRejected;
         private bool _passwordSent;
@@ -165,13 +166,24 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 SetMobileWaiting(false);
             }
 
-            _failure = DepotDownloaderOutput.MatchFailure(line) ?? _failure;
+            NoteFailure(DepotDownloaderOutput.MatchFailure(line));
             var fraction = DepotDownloaderOutput.MatchProgress(line);
             var safe = Sanitize(line);
             progress?.Report(new DepotDownloadUpdate(fraction, safe));
             if (fraction is null)
             {
                 log.Info("steam: " + safe);
+            }
+        }
+
+        private void NoteFailure(string? reason)
+        {
+            lock (_failureGate)
+            {
+                if (reason is not null && (_failure is null || reason != DepotDownloaderOutput.UnexplainedSignInFailure))
+                {
+                    _failure = reason;
+                }
             }
         }
 

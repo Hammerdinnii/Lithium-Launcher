@@ -18,21 +18,33 @@
     </Grid>
 
     <Border Classes="card" Padding="28">
-      <StackPanel Spacing="22">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="muted" Text="How do you want to play?" />
-          <Border Background="{StaticResource Canvas}" CornerRadius="9" Padding="4" HorizontalAlignment="Left">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <RadioButton Classes="segment" GroupName="Mode" Content="Screen" IsChecked="{Binding IsScreenMode}" />
-              <RadioButton Classes="segment" GroupName="Mode" Content="VR" IsChecked="{Binding IsVrMode}" />
-            </StackPanel>
-          </Border>
-        </StackPanel>
-        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="22">
-          <Button Classes="primary play" Content="{Binding PlayLabel}" Command="{Binding PlayCommand}" />
-          <TextBlock Grid.Column="1" Classes="muted" Text="{Binding PlayHint}" VerticalAlignment="Center" />
+      <Panel>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
+          <Button Classes="primary play" Content="{Binding PrimaryLabel}" Command="{Binding PrimaryCommand}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <Border Background="{StaticResource Canvas}" CornerRadius="9" Padding="4" HorizontalAlignment="Left" IsVisible="{Binding ShowModes}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <RadioButton Classes="segment" GroupName="Mode" Content="Screen" IsChecked="{Binding IsScreenMode}" />
+                <RadioButton Classes="segment" GroupName="Mode" Content="VR" IsChecked="{Binding IsVrMode}" />
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Hint}" />
+            <Button Content="Open Repair &amp; Details" Command="{Binding OpenDetailsCommand}" IsVisible="{Binding HasProblem}" />
+          </StackPanel>
         </Grid>
-      </StackPanel>
+        <StackPanel Spacing="16" IsVisible="{Binding IsInstalling}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Text="{Binding ActivityText}" FontSize="20" LineHeight="28" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="20" LineHeight="28" FontWeight="SemiBold" />
+          </Grid>
+          <ProgressBar Classes="install" Value="{Binding ProgressValue, Mode=OneWay}" AutomationProperties.Name="Install progress" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Classes="muted" Text="You can keep using your PC. Leave this window open until it is done." VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Details" Command="{Binding OpenDetailsCommand}" />
+            <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" />
+          </Grid>
+        </StackPanel>
+      </Panel>
     </Border>
 
     <Grid ColumnDefinitions="*,2*" ColumnSpacing="20">

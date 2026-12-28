@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace LithiumLauncher.Core.Configuration;
 
-public sealed record ConfigLoadResult(LauncherConfig Config, string? Warning);
+public sealed record ConfigLoadResult(LauncherConfig Overrides, string? Warning);
 
 public sealed class ConfigStore(AppPaths paths, ServerDefaults defaults)
 {
@@ -16,85 +16,79 @@ public sealed class ConfigStore(AppPaths paths, ServerDefaults defaults)
 
     public string FilePath => paths.ConfigFile;
 
-    public LauncherConfig CreateDefault() => ApplyDefaults(new LauncherConfig());
-
     public ConfigLoadResult Load()
     {
         if (!File.Exists(FilePath))
         {
-            return new ConfigLoadResult(CreateDefault(), null);
+            return new ConfigLoadResult(new LauncherConfig(), null);
         }
 
         try
         {
             var parsed = JsonSerializer.Deserialize<LauncherConfig>(File.ReadAllText(FilePath), Options)
                 ?? throw new JsonException("The configuration file is empty.");
-            return new ConfigLoadResult(ApplyDefaults(Clean(parsed)), null);
+            return new ConfigLoadResult(KeepOverrides(parsed), null);
         }
         catch (JsonException)
         {
             var backup = FilePath + ".invalid";
             File.Move(FilePath, backup, overwrite: true);
             return new ConfigLoadResult(
-                CreateDefault(),
+                new LauncherConfig(),
                 $"The settings file could not be read, so defaults were restored. The old file was kept as {Path.GetFileName(backup)}.");
         }
     }
 
     public LauncherConfig Save(LauncherConfig config)
     {
-        var clean = Clean(config);
+        var overrides = KeepOverrides(config);
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         var temporary = FilePath + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(RemoveDefaults(clean), Options));
+        File.WriteAllText(temporary, JsonSerializer.Serialize(overrides, Options));
         File.Move(temporary, FilePath, overwrite: true);
-        return ApplyDefaults(clean);
+        return overrides;
     }
 
-    private static LauncherConfig Clean(LauncherConfig config)
+    public LauncherConfig Resolve(LauncherConfig overrides, RemoteConfig? remote)
+    {
+        var photon = remote?.Photon ?? defaults.Photon;
+        return overrides with
+        {
+            InstallDirectory = Fill(overrides.InstallDirectory, paths.DefaultInstallDirectory),
+            ServerUrl = Fill(overrides.ServerUrl, defaults.ServerUrl),
+            Photon = new PhotonSettings
+            {
+                RealtimeAppId = Fill(overrides.Photon.RealtimeAppId, photon.RealtimeAppId),
+                VoiceAppId = Fill(overrides.Photon.VoiceAppId, photon.VoiceAppId),
+                ChatAppId = Fill(overrides.Photon.ChatAppId, photon.ChatAppId)
+            }
+        };
+    }
+
+    private LauncherConfig KeepOverrides(LauncherConfig config)
     {
         var photon = config.Photon ?? new PhotonSettings();
         return config with
         {
             SchemaVersion = LauncherConfig.CurrentSchemaVersion,
-            InstallDirectory = (config.InstallDirectory ?? "").Trim(),
-            ServerUrl = (config.ServerUrl ?? "").Trim(),
+            InstallDirectory = Strip(config.InstallDirectory, paths.DefaultInstallDirectory),
+            ServerUrl = Strip(config.ServerUrl, defaults.ServerUrl),
             LaunchMode = Enum.IsDefined(config.LaunchMode) ? config.LaunchMode : LaunchMode.Screen,
             CustomLaunchFlags = (config.CustomLaunchFlags ?? "").Trim(),
             Photon = new PhotonSettings
             {
-                RealtimeAppId = (photon.RealtimeAppId ?? "").Trim(),
-                VoiceAppId = (photon.VoiceAppId ?? "").Trim(),
-                ChatAppId = (photon.ChatAppId ?? "").Trim()
+                RealtimeAppId = Strip(photon.RealtimeAppId, defaults.Photon.RealtimeAppId),
+                VoiceAppId = Strip(photon.VoiceAppId, defaults.Photon.VoiceAppId),
+                ChatAppId = Strip(photon.ChatAppId, defaults.Photon.ChatAppId)
             }
         };
     }
 
-    private LauncherConfig ApplyDefaults(LauncherConfig config) => config with
-    {
-        InstallDirectory = Fill(config.InstallDirectory, paths.DefaultInstallDirectory),
-        ServerUrl = Fill(config.ServerUrl, defaults.ServerUrl),
-        Photon = new PhotonSettings
-        {
-            RealtimeAppId = Fill(config.Photon.RealtimeAppId, defaults.Photon.RealtimeAppId),
-            VoiceAppId = Fill(config.Photon.VoiceAppId, defaults.Photon.VoiceAppId),
-            ChatAppId = Fill(config.Photon.ChatAppId, defaults.Photon.ChatAppId)
-        }
-    };
-
-    private LauncherConfig RemoveDefaults(LauncherConfig config) => config with
-    {
-        ServerUrl = Strip(config.ServerUrl, defaults.ServerUrl),
-        Photon = new PhotonSettings
-        {
-            RealtimeAppId = Strip(config.Photon.RealtimeAppId, defaults.Photon.RealtimeAppId),
-            VoiceAppId = Strip(config.Photon.VoiceAppId, defaults.Photon.VoiceAppId),
-            ChatAppId = Strip(config.Photon.ChatAppId, defaults.Photon.ChatAppId)
-        }
-    };
-
     private static string Fill(string value, string fallback) => value.Length == 0 ? fallback : value;
 
-    private static string Strip(string value, string fallback) =>
-        string.Equals(value, fallback, StringComparison.OrdinalIgnoreCase) ? "" : value;
+    private static string Strip(string? value, string fallback)
+    {
+        var trimmed = (value ?? "").Trim();
+        return string.Equals(trimmed, fallback, StringComparison.OrdinalIgnoreCase) ? "" : trimmed;
+    }
 }

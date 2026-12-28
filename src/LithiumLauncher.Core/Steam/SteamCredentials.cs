@@ -18,6 +18,11 @@ public sealed class SteamCredentials : IDisposable
             throw new LauncherException("Enter your Steam password.");
         }
 
+        if (!password.All(char.IsAscii))
+        {
+            throw new LauncherException("Steam does not support letters with accents or other special alphabets in passwords. Check what you typed.");
+        }
+
         Username = username;
         _password = password.ToCharArray();
     }

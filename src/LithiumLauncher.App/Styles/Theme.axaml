@@ -29,6 +29,14 @@
     <SolidColorBrush x:Key="AccentPressed" Color="{StaticResource AccentPressedColor}" />
     <SolidColorBrush x:Key="Good" Color="{StaticResource GoodColor}" />
     <SolidColorBrush x:Key="Warn" Color="{StaticResource WarnColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="{StaticResource CardColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="{StaticResource CardRaisedColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="{StaticResource CardColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="{StaticResource LineColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="{StaticResource LineColor}" />
+    <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPressed" Color="{StaticResource LineColor}" />
+    <SolidColorBrush x:Key="ExpanderContentBackground" Color="{StaticResource CardColor}" />
+    <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="{StaticResource LineColor}" />
     <StreamGeometry x:Key="IconPlay">M8,5 L19,12 L8,19 Z</StreamGeometry>
     <StreamGeometry x:Key="IconSetup">M10,6 H21 M10,12 H21 M10,18 H21 M3,6 L4.5,7.5 L7,4.5 M3,12 L4.5,13.5 L7,10.5 M3,18 L4.5,19.5 L7,16.5</StreamGeometry>
     <StreamGeometry x:Key="IconSettings">M3,7 H13 M18,7 H21 M3,17 H6 M11,17 H21 M15.5,4.5 A2.5,2.5 0 1 0 15.5,9.5 A2.5,2.5 0 1 0 15.5,4.5 M8.5,14.5 A2.5,2.5 0 1 0 8.5,19.5 A2.5,2.5 0 1 0 8.5,14.5</StreamGeometry>
@@ -235,4 +243,13 @@
     <Setter Property="Background" Value="{StaticResource Line}" />
     <Setter Property="Foreground" Value="{StaticResource Accent}" />
   </Style>
+  <Style Selector="Expander">
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="ProgressBar.install">
+    <Setter Property="Height" Value="12" />
+    <Setter Property="MinHeight" Value="12" />
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+
 </Styles>

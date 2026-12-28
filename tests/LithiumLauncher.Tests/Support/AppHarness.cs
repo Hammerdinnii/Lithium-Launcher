@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FakeDepotDownloader;
 using LithiumLauncher.App.Services;
 using LithiumLauncher.App.ViewModels;
@@ -64,9 +65,36 @@ public sealed class AppHarness : IDisposable
 {
     private const string Server = "https://play.lithium.test";
 
-    public AppHarness(bool configured = true, bool online = true, bool gameInstalled = false, bool publicRelease = false)
+    public const string ReadyConfig = $$"""
+        {
+          "baseUrl": "https://play.lithium.test",
+          "multiplayerMode": "photon",
+          "photon": {
+            "realtimeAppId": "{{TestComponents.PhotonRealtime}}",
+            "voiceAppId": "{{TestComponents.PhotonVoice}}",
+            "chatAppId": "{{TestComponents.PhotonChat}}"
+          },
+          "readyForPlay": true
+        }
+        """;
+
+    public const string NotReadyConfig = """{"baseUrl":"https://play.lithium.test","multiplayerMode":"photon","photon":{"realtimeAppId":"","voiceAppId":"","chatAppId":""},"readyForPlay":false}""";
+
+    public AppHarness(
+        bool configured = true,
+        bool online = true,
+        bool gameInstalled = false,
+        bool publicRelease = false,
+        ServerDefaults? defaults = null,
+        string? remoteConfig = null)
     {
         var (manifest, http) = TestComponents.CreateCatalog();
+        Http = http;
+        if (remoteConfig is not null)
+        {
+            SetRemoteConfig(remoteConfig);
+        }
+
         if (online)
         {
             http.Json($"{Server}/status.json", """
@@ -90,16 +118,16 @@ public sealed class AppHarness : IDisposable
 
         if (gameInstalled)
         {
-            SyntheticGame.Write(Workspace.GameDirectory);
+            SyntheticGame.Write(configured ? Workspace.GameDirectory : Workspace.Paths.DefaultInstallDirectory);
         }
 
-        Services = new AppServices(Workspace.Paths, manifest, ServerDefaults.Empty, http.CreateClient(), http.CreateClient())
+        Services = new AppServices(Workspace.Paths, manifest, defaults ?? ServerDefaults.Empty, http.CreateClient(), http.CreateClient())
         {
             IsPublicRelease = publicRelease
         };
         if (configured)
         {
-            Services.SaveConfig(TestComponents.Config(Workspace.GameDirectory));
+            Services.SaveOverrides(TestComponents.Config(Workspace.GameDirectory));
         }
 
         Main = new MainWindowViewModel(Services, Shell);
@@ -108,6 +136,8 @@ public sealed class AppHarness : IDisposable
 
     public TestWorkspace Workspace { get; } = new();
 
+    public StubHttpHandler Http { get; }
+
     public StubShell Shell { get; } = new();
 
     public AppServices Services { get; }
@@ -115,6 +145,29 @@ public sealed class AppHarness : IDisposable
     public MainWindowViewModel Main { get; }
 
     public Window Window { get; }
+
+    public string VisibleText
+    {
+        get
+        {
+            Dispatcher.UIThread.RunJobs();
+            return string.Join('\n', Window.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Where(block => block.IsEffectivelyVisible)
+                .Select(block => block.Text));
+        }
+    }
+
+    public static AppHarness ForPlayer(string? remoteConfig, bool gameInstalled = false, bool online = true) => new(
+        configured: false,
+        online: online,
+        gameInstalled: gameInstalled,
+        defaults: new ServerDefaults(Server, new PhotonSettings()),
+        remoteConfig: remoteConfig);
+
+    public void SetRemoteConfig(string json) => Http.Json($"{Server}/launcher/config.json", json);
+
+    public void Open(object page) => Main.SelectedPage = Main.Pages.First(item => item.Content == page);
 
     public async Task StartAsync()
     {
@@ -134,6 +187,8 @@ public sealed class AppHarness : IDisposable
 
     public void Capture(string name)
     {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
         Dispatcher.UIThread.RunJobs();
         using var frame = Window.CaptureRenderedFrame();
         Assert.NotNull(frame);

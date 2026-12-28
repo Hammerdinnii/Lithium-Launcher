@@ -14,6 +14,8 @@ public enum DepotPrompt
 
 public static partial class DepotDownloaderOutput
 {
+    public const string UnexplainedSignInFailure = "Steam sign-in did not succeed.";
+
     public static DepotPrompt MatchPrompt(string pending, out string? emailHint)
     {
         emailHint = null;
@@ -83,7 +85,7 @@ public static partial class DepotDownloaderOutput
             || line.Contains("Unable to login to Steam3", StringComparison.OrdinalIgnoreCase)
             || line.Contains("InitializeSteam failed", StringComparison.OrdinalIgnoreCase))
         {
-            return "Steam sign-in did not succeed.";
+            return UnexplainedSignInFailure;
         }
 
         if (line.Contains("Could not connect to Steam", StringComparison.OrdinalIgnoreCase))
