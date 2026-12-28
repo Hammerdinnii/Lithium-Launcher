@@ -151,6 +151,7 @@ The causes are ordered from most to least certain: missing files, then the log, 
 - Photon App IDs from every source: the player's own values, the server's answer, its saved copy, and the built-in values.
 - The server address, because it is not public during private testing. The saved server answer and the settings file are never part of the bundle.
 - Names and folders also in the forms used inside web addresses and JSON, such as `Marta%20Quill`.
+- Secrets inside web-encoded text and nested JSON, encoded once or twice. A value ends only at the same kind of quote that opened it. When the end is unclear, too much is removed, not too little.
 - The Steam account name and profile name. They come from the two registry values where the Steam app keeps the last used names. They are read only while exporting and are never saved. The launcher does not open Steam's account files.
 
 A Windows account called "User" used to make the check withhold every line that contained that word. The replacement text itself is now skipped, so those lines survive.
