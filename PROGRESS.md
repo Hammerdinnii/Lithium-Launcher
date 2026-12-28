@@ -81,7 +81,7 @@ On 28 December 2026, on Windows 11, against the live server:
 - **Create Desktop Shortcut** in Settings.
 - **Reset / Clean Reinstall Game Files** on Repair & Details, with a confirmation that shows the exact folder.
 - Broken text in an answer from the server can no longer stop the status check.
-- 509 tests.
+- 512 tests.
 
 ## Not tested yet
 
