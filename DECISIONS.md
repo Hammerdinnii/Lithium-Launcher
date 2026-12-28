@@ -179,6 +179,7 @@ A clean reinstall deletes a folder only when all of this is true:
 - It is not a link to another folder.
 - It does not contain the player's personal folders, the launcher's own data, or the launcher itself.
 - It is the launcher's default folder, or `.lithium-launcher.json` in it says that the launcher created it at exactly this path. A receipt copied into another folder does not count.
+- In a folder the player chose, everything at the top level comes from Steam's file list, BepInEx, or the launcher. A player can pick an empty `D:\Games` and add other games later, so the receipt alone is not enough. If Steam's file list cannot be read, nothing is deleted.
 
 A game folder that existed before is therefore never deleted, even when the launcher installed files into it.
 

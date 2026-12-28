@@ -46,6 +46,58 @@ public sealed class GameFolderResetTests : IDisposable
     }
 
     [Fact]
+    public void OtherFilesInAFolderTheLauncherCreatedAreProtected()
+    {
+        InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
+        SyntheticGame.Write(_workspace.GameDirectory);
+        var save = Path.Combine(_workspace.GameDirectory, "OtherGame", "Saves", "save.dat");
+        Directory.CreateDirectory(Path.GetDirectoryName(save)!);
+        File.WriteAllText(save, "not ours");
+
+        AssertRefused(_workspace.GameDirectory, "\"OtherGame\"");
+        Assert.Equal("not ours", File.ReadAllText(save));
+
+        Directory.Move(Path.Combine(_workspace.GameDirectory, "OtherGame"), Path.Combine(_workspace.Root, "OtherGame"));
+        Assert.Null(Reset().Delete(_workspace.GameDirectory));
+        Assert.True(File.Exists(Path.Combine(_workspace.Root, "OtherGame", "Saves", "save.dat")));
+    }
+
+    [Fact]
+    public void FilesAddedByTheInstallDoNotBlockAReset()
+    {
+        InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
+        SyntheticGame.Write(_workspace.GameDirectory);
+        string[] added =
+        [
+            "winhttp.dll", "doorstop_config.ini", ".doorstop_version", "changelog.txt", "preloader_20261228_120000_000.log",
+            "BepInEx/plugins/redirector.dll", "BepInEx/LogOutput.log", "dotnet/coreclr.dll"
+        ];
+        foreach (var file in added.Select(name => Path.Combine(_workspace.GameDirectory, name)))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, "x");
+        }
+
+        Directory.CreateDirectory(Path.Combine(_workspace.GameDirectory, "empty", "inside"));
+
+        Assert.Null(Reset().Delete(_workspace.GameDirectory));
+        Assert.False(Directory.Exists(_workspace.GameDirectory));
+    }
+
+    [Fact]
+    public void FolderWithoutAReadableFileListIsNotDeleted()
+    {
+        InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
+        Assert.Null(Reset().FindRefusal(_workspace.GameDirectory));
+
+        SyntheticGame.Write(_workspace.GameDirectory);
+        File.Delete(Directory.GetFiles(Path.Combine(_workspace.GameDirectory, ".DepotDownloader"), "*.sha").Single());
+
+        AssertRefused(_workspace.GameDirectory, GameFolderReset.UnknownContents);
+        Assert.True(File.Exists(Path.Combine(_workspace.GameDirectory, "GameAssembly.dll")));
+    }
+
+    [Fact]
     public void ExistingGameFolderIsNeverDeleted()
     {
         var folder = Path.Combine(_workspace.Root, "LithiumRR-game");
