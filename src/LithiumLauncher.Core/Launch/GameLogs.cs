@@ -80,13 +80,10 @@ public sealed class GameLogs
                 _decoder.Reset();
             }
 
-            stream.Seek(_position, SeekOrigin.Begin);
-            var bytes = new byte[ChunkBytes];
-            var text = new char[ChunkBytes + 1];
-            while (stream.Read(bytes) is > 0 and var read)
+            var added = stream.Length - _position;
+            if (added > 0)
             {
-                _position += read;
-                _pending.Append(text, 0, _decoder.GetChars(bytes.AsSpan(0, read), text, flush: false));
+                Append(stream, (int)Math.Min(added, ChunkBytes));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -107,5 +104,17 @@ public sealed class GameLogs
         }
 
         return lines;
+    }
+
+    private void Append(FileStream stream, int bufferSize)
+    {
+        var bytes = new byte[bufferSize];
+        var text = new char[bufferSize + 1];
+        stream.Seek(_position, SeekOrigin.Begin);
+        while (stream.Read(bytes) is > 0 and var read)
+        {
+            _position += read;
+            _pending.Append(text, 0, _decoder.GetChars(bytes.AsSpan(0, read), text, flush: false));
+        }
     }
 }
