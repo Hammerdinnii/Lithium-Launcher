@@ -27,7 +27,7 @@
         </StackPanel>
         <StackPanel Spacing="6">
           <TextBlock Text="Prove where it was built" FontWeight="Medium" />
-          <TextBlock Classes="muted" Text="Install the GitHub CLI, open a terminal in your download folder, and run this command. A tampered launcher could show a false result here, so run the check yourself." />
+          <TextBlock Classes="muted" Text="Install the GitHub CLI and sign in once with gh auth login. Then open a terminal in your download folder and run this command. A tampered launcher could show a false result here, so run the check yourself." />
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
             <Border Classes="well">
               <SelectableTextBlock Classes="mono" Text="{Binding AttestationCommand}" />

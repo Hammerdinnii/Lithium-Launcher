@@ -155,6 +155,7 @@ jobs:
             if gh attestation verify "release/$ASSET" --repo "$GH_REPO"; then
               exit 0
             fi
+            echo "Attempt $attempt did not verify yet."
             sleep 10
           done
           exit 1

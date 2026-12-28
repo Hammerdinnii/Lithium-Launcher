@@ -1,1 +1,130 @@
-# Lithium-Launcher
+# LithiumRR Launcher
+
+The open-source Windows launcher for LithiumRR, a community server for Rec Room build `20230414`.
+
+- Downloads the game from Steam with **your own Steam account**. No game files are stored here or inside the launcher.
+- Checks every added component against a fixed SHA-256 before using it. If one does not match, setup stops.
+- Shows server status, the player count, and the Weekly Challenge.
+- Makes a support `.zip` for Discord with your personal details removed.
+
+## Download and play
+
+You need Windows 10 or 11 (64-bit) and a Steam account that has Rec Room in its library.
+
+1. Open [Releases](https://github.com/Hammerdinnii/Lithium-Launcher/releases/latest) and download `LithiumRR-Launcher-win-x64.exe`.
+2. [Check your download](#check-your-download).
+3. Run it. There is no installer.
+4. Click **Set up** and sign in to Steam when asked. The launcher does the rest.
+5. Choose **Screen** or **VR**, then click **Play**.
+
+If something breaks, open **Setup & Repair** and click **Verify & Repair Files**.
+
+## Check your download
+
+Windows may show a SmartScreen warning because the `.exe` has no paid code-signing certificate. You do not have to trust anyone's word that it is safe. You can check where it came from.
+
+### Prove GitHub built it from this source code
+
+Install the [GitHub CLI](https://cli.github.com), then sign in once with a free GitHub account:
+
+```
+gh auth login
+```
+
+Open a terminal in your download folder and run:
+
+```
+gh attestation verify LithiumRR-Launcher-win-x64.exe --repo Hammerdinnii/Lithium-Launcher
+```
+
+`Verification succeeded!` means GitHub's servers built that exact file from this repository. If even one byte was changed, the check fails.
+
+To also require that the official release workflow built it, run:
+
+```
+gh attestation verify LithiumRR-Launcher-win-x64.exe --repo Hammerdinnii/Lithium-Launcher --signer-workflow Hammerdinnii/Lithium-Launcher/.github/workflows/release.yml
+```
+
+### Check the SHA-256
+
+In PowerShell, in your download folder:
+
+```powershell
+(Get-FileHash .\LithiumRR-Launcher-win-x64.exe -Algorithm SHA256).Hash.ToLower()
+```
+
+Compare the result with `SHA256SUMS.txt` on the same release page. They must be identical.
+
+### What these checks prove
+
+They prove the file is the one GitHub built from the code you can read here. They do not prove the code is free of bugs, and an antivirus tool can still raise a false alarm on a new file.
+
+## What you should know before using it
+
+**Game protections.** To let this old build reach a community server, the [redirector plugin](https://github.com/recflare/patch) turns off EasyAntiCheat, server certificate checks, and image signature checks inside the game. Do not reuse a password from anywhere else for your LithiumRR account.
+
+**Your Steam sign-in.** Your password and Steam Guard code go straight to [DepotDownloader](https://github.com/SteamRE/DepotDownloader), the open-source tool that downloads the game. The launcher never saves or logs them. DepotDownloader itself writes your account name and a sign-in token to a file for a moment. The launcher overwrites and deletes that file right away, and checks again the next time it starts.
+
+**Support bundles.** The export removes your Windows user name, PC name, folder paths, Steam IDs and tickets, sign-in tokens, Photon keys, email addresses, and IP addresses. Nothing is uploaded. You choose who gets the file.
+
+## For the server owner
+
+### Set the defaults players get
+
+Edit [`manifests/server-defaults.json`](manifests/server-defaults.json) on GitHub with the pencil button:
+
+```json
+{
+  "serverUrl": "https://play.your-server.com",
+  "photon": {
+    "realtimeAppId": "00000000-0000-0000-0000-000000000000",
+    "voiceAppId": "00000000-0000-0000-0000-000000000000",
+    "chatAppId": "00000000-0000-0000-0000-000000000000"
+  }
+}
+```
+
+Every player can read these values, as with any game client. Never put a Photon secret key here. Until they are filled in, players must enter them in **Settings**.
+
+The server must answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
+
+### Release a new version from the browser
+
+The repository must be **public**. Free build attestations do not work on private repositories, and the release stops with a clear message if it is private. GitHub Actions is also free on public repositories, while private ones use a paid budget.
+
+1. Open **Actions**, then **Release**, then **Run workflow**.
+2. Enter a version such as `v0.1.0` and click **Run workflow**.
+3. Wait for both jobs to turn green. The `.exe` and `SHA256SUMS.txt` are then on the Releases page.
+
+The **Run workflow** button appears once `release.yml` is on the default branch. You can also open **Releases**, then **Draft a new release**, create a new tag such as `v0.1.0`, and publish. The files appear when the build finishes.
+
+A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Published files are never replaced. To fix a release, publish a new version.
+
+### Change a component
+
+Every component's address, version, size, and SHA-256 is in [`manifests/components.json`](manifests/components.json). Change them together. If the hash does not match the download, setup refuses to continue.
+
+## Build it yourself
+
+You need the .NET 8 SDK. It builds and tests on Linux and Windows.
+
+```
+dotnet restore
+dotnet build --configuration Release
+dotnet test --configuration Release
+```
+
+| Folder | Contents |
+| --- | --- |
+| `src/LithiumLauncher.Core` | Settings, downloads, verification, setup, launch, and diagnostics |
+| `src/LithiumLauncher.App` | The Avalonia desktop app |
+| `tests` | Unit, redaction, setup, and window tests |
+| `manifests` | Pinned components and server defaults |
+
+[`DECISIONS.md`](DECISIONS.md) explains why things work the way they do.
+
+## Licence
+
+[MIT](LICENSE). Other projects used here are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+LithiumRR is a community project. It is not affiliated with or endorsed by Rec Room Inc., Valve, or Unity.

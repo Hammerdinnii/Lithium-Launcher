@@ -23,3 +23,10 @@
 - Steam sign-in and Steam Guard prompts that clear their fields as soon as they are submitted.
 - Screen and VR toggle, live status pill, player count, and Weekly Challenge card.
 - Headless tests open the real window and run setup, sign-in, cancel, and settings. The suite has 190 tests.
+
+## Milestone 3
+
+- `ci.yml`: restore, Release build, and tests on Linux and Windows for every push and pull request, plus a start-up check of the Windows `.exe`.
+- `release.yml`: Windows build, `SHA256SUMS.txt`, build attestation, self-check, and GitHub Release.
+- README with player steps, verification commands, and browser-only release steps.
+- Both workflows pass `actionlint` and `shellcheck`.

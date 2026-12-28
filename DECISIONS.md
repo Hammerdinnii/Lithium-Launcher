@@ -69,3 +69,15 @@ The release is self-contained, uncompressed, and untrimmed, which makes it about
 ## 13. Look and feel
 
 Near-black neutral surfaces, one crimson accent taken from the colour of a lithium flame, amber only for problems, green only for verified. The "Li" tile is original artwork. No Rec Room logos or images are used.
+
+## 14. Release workflow
+
+- The Windows job builds and tests with read-only access. A separate job holds the write permissions, checks the checksum, attests, and publishes. Code that runs during a build can therefore never publish a release.
+- `actions/attest-build-provenance@v2` is used as requested, although newer major versions exist.
+- The workflow runs the same `gh attestation verify` command that players run, before it publishes anything.
+- Published files are never overwritten. A repeated version stops with an error.
+- The release stops early on a private repository, because free attestations need a public one.
+
+## 15. Windows checks in CI
+
+CI runs the tests on Linux and Windows, because the code that ties DepotDownloader to the launcher exists only on Windows. The Windows job also publishes the single `.exe`, starts it, and waits for its window. The release does the same with the file it ships.
