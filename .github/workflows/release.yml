@@ -1,0 +1,189 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, for example v0.1.0
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+  ASSET: LithiumRR-Launcher-win-x64.exe
+
+jobs:
+  build:
+    name: Build on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Check that the repository is public
+        if: github.event.repository.private
+        shell: pwsh
+        run: |
+          Write-Output "::error title=Make this repository public first::Free build attestations only work on public repositories, and players need to see the source."
+          exit 1
+
+      - name: Get the source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        shell: pwsh
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if ($env:TAG -cnotmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') {
+            Write-Output "::error title=Check the version::Use a version like v0.1.0 or v0.2.0-beta.1."
+            exit 1
+          }
+          if ($env:EVENT -eq 'workflow_dispatch') {
+            $existing = git ls-remote --tags origin "refs/tags/$env:TAG"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($existing) {
+              Write-Output "::error title=Version already used::$env:TAG already exists. Choose a new version."
+              exit 1
+            }
+          }
+          "tag=$env:TAG" >> $env:GITHUB_OUTPUT
+          "number=$($env:TAG.Substring(1))" >> $env:GITHUB_OUTPUT
+
+      - name: Install .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test --configuration Release --no-build
+
+      - name: Publish one self-contained file
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          dotnet publish src/LithiumLauncher.App/LithiumLauncher.App.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=embedded `
+            -p:Version=$env:VERSION `
+            --output publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path release | Out-Null
+          Move-Item publish/LithiumRR-Launcher.exe "release/$env:ASSET"
+
+      - name: Start the launcher once
+        shell: pwsh
+        run: ./eng/Test-LauncherStarts.ps1 -Path "release/$env:ASSET"
+
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 "release/$env:ASSET").Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText("$PWD/release/SHA256SUMS.txt", "$hash  $env:ASSET`n")
+          Get-Content release/SHA256SUMS.txt
+
+      - name: Hand the files to the publish job
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attest and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the built files
+        uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+
+      - name: Check the checksum
+        working-directory: release
+        run: sha256sum --check --strict SHA256SUMS.txt
+
+      - name: Attest where the launcher was built
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/LithiumRR-Launcher-win-x64.exe
+            release/SHA256SUMS.txt
+
+      - name: Verify the attestation like a player would
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if gh attestation verify "release/$ASSET" --repo "$GH_REPO"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Publish to GitHub Releases
+        run: |
+          cat > notes.md <<NOTES
+          Download \`$ASSET\` below and run it. There is no installer.
+
+          ## Check your download
+
+          \`\`\`
+          gh attestation verify $ASSET --repo $GH_REPO
+          \`\`\`
+
+          SHA-256:
+
+          \`\`\`
+          $(cut -d ' ' -f 1 release/SHA256SUMS.txt)
+          \`\`\`
+
+          The [README](https://github.com/$GH_REPO#check-your-download) explains both checks.
+          NOTES
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "release/$ASSET" release/SHA256SUMS.txt
+          else
+            options=(--title "LithiumRR Launcher $TAG" --notes-file notes.md --target "$GITHUB_SHA")
+            if [[ "$TAG" == *-* ]]; then
+              options+=(--prerelease)
+            fi
+            gh release create "$TAG" "release/$ASSET" release/SHA256SUMS.txt "${options[@]}"
+          fi
