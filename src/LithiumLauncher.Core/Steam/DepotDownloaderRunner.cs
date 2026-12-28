@@ -1,0 +1,289 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
+using LithiumLauncher.Core.Components;
+using LithiumLauncher.Core.Diagnostics;
+
+namespace LithiumLauncher.Core.Steam;
+
+public sealed record DepotDownloadRequest(string ExecutablePath, string InstallDirectory, bool ValidateExistingFiles);
+
+public sealed record DepotDownloadUpdate(double? Fraction, string? Line);
+
+public sealed record DepotDownloadResult(bool Succeeded, string? Failure, bool TokenLeftoversRemain);
+
+public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILauncherLog log, string? tokenStorageRoot = null)
+{
+    private readonly string _tokenStorageRoot = tokenStorageRoot ?? SteamTokenGuard.DefaultStorageRoot;
+
+    public bool RecoverInterruptedSession() => SteamTokenGuard.Recover(_tokenStorageRoot, paths.TokenJournal);
+
+    public async Task<DepotDownloadResult> RunAsync(
+        DepotDownloadRequest request,
+        SteamCredentials credentials,
+        ISteamInteraction interaction,
+        IProgress<DepotDownloadUpdate>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var guard = SteamTokenGuard.Begin(_tokenStorageRoot, paths.TokenJournal);
+        string? failure;
+        bool succeeded;
+        try
+        {
+            using var session = new Session(credentials, interaction, progress, log);
+            (succeeded, failure) = await session.RunAsync(BuildStartInfo(request, credentials), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await guard.DisposeAsync().ConfigureAwait(false);
+            if (guard.LeftoversRemain)
+            {
+                log.Warn("A temporary Steam sign-in file could not be removed yet. Cleanup will run again at the next start.");
+            }
+        }
+
+        return new DepotDownloadResult(succeeded, failure, guard.LeftoversRemain);
+    }
+
+    internal ProcessStartInfo BuildStartInfo(DepotDownloadRequest request, SteamCredentials credentials)
+    {
+        var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        var start = new ProcessStartInfo(request.ExecutablePath)
+        {
+            WorkingDirectory = Path.GetDirectoryName(request.ExecutablePath)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardInputEncoding = encoding,
+            StandardOutputEncoding = encoding,
+            StandardErrorEncoding = encoding
+        };
+
+        foreach (var argument in new[]
+        {
+            "-app", target.AppId.ToString(CultureInfo.InvariantCulture),
+            "-depot", target.DepotId.ToString(CultureInfo.InvariantCulture),
+            "-manifest", target.ManifestId,
+            "-dir", request.InstallDirectory,
+            "-username", credentials.Username
+        })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        if (request.ValidateExistingFiles)
+        {
+            start.ArgumentList.Add("-validate");
+        }
+
+        return start;
+    }
+
+    private sealed class Session(
+        SteamCredentials credentials,
+        ISteamInteraction interaction,
+        IProgress<DepotDownloadUpdate>? progress,
+        ILauncherLog log) : IDisposable
+    {
+        private readonly SemaphoreSlim _promptGate = new(1, 1);
+        private readonly CancellationTokenSource _abort = new();
+        private readonly List<string> _sessionSecrets = [credentials.Username];
+        private volatile string? _failure;
+        private volatile bool _codeRejected;
+        private bool _passwordSent;
+        private bool _mobileWaiting;
+
+        public async Task<(bool Succeeded, string? Failure)> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _abort.Token);
+            using var job = OperatingSystem.IsWindows() ? new ProcessLifetimeJob() : null;
+            using var process = new Process { StartInfo = start };
+            if (!process.Start())
+            {
+                return (false, "The Steam download tool could not be started.");
+            }
+
+            try
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    job!.Attach(process);
+                }
+
+                await Task.WhenAll(
+                    Pump(process.StandardOutput, process.StandardInput, linked.Token),
+                    Pump(process.StandardError, process.StandardInput, linked.Token)).ConfigureAwait(false);
+                await process.WaitForExitAsync(linked.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (_abort.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                return (false, _failure ?? "Steam sign-in was cancelled.");
+            }
+            finally
+            {
+                await StopAsync(process).ConfigureAwait(false);
+                SetMobileWaiting(false);
+            }
+
+            return process.ExitCode == 0 && _failure is null
+                ? (true, null)
+                : (false, _failure ?? $"The Steam download tool stopped with code {process.ExitCode}.");
+        }
+
+        public void Dispose()
+        {
+            _promptGate.Dispose();
+            _abort.Dispose();
+        }
+
+        private Task Pump(TextReader reader, TextWriter input, CancellationToken cancellationToken) =>
+            DepotDownloaderOutput.PumpAsync(
+                reader,
+                line =>
+                {
+                    HandleLine(line);
+                    return Task.CompletedTask;
+                },
+                pending => HandlePendingAsync(pending, input, cancellationToken),
+                cancellationToken);
+
+        private void HandleLine(string line)
+        {
+            if (DepotDownloaderOutput.IsRejectedCode(line))
+            {
+                _codeRejected = true;
+            }
+
+            if (DepotDownloaderOutput.IsMobileConfirmation(line))
+            {
+                SetMobileWaiting(true);
+            }
+            else if (_mobileWaiting && !line.StartsWith("STEAM GUARD", StringComparison.Ordinal))
+            {
+                SetMobileWaiting(false);
+            }
+
+            _failure = DepotDownloaderOutput.MatchFailure(line) ?? _failure;
+            var fraction = DepotDownloaderOutput.MatchProgress(line);
+            var safe = Sanitize(line);
+            progress?.Report(new DepotDownloadUpdate(fraction, safe));
+            if (fraction is null)
+            {
+                log.Info("steam: " + safe);
+            }
+        }
+
+        private async Task<bool> HandlePendingAsync(string pending, TextWriter input, CancellationToken cancellationToken)
+        {
+            var prompt = DepotDownloaderOutput.MatchPrompt(pending, out var emailHint);
+            if (prompt == DepotPrompt.None)
+            {
+                return false;
+            }
+
+            await _promptGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (prompt == DepotPrompt.Password)
+                {
+                    await AnswerPasswordAsync(input).ConfigureAwait(false);
+                }
+                else
+                {
+                    await AnswerCodeAsync(prompt, emailHint, input, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _promptGate.Release();
+            }
+
+            return true;
+        }
+
+        private async Task AnswerPasswordAsync(TextWriter input)
+        {
+            if (_passwordSent)
+            {
+                Abort("Steam asked for the password again, so the sign-in was stopped.");
+            }
+
+            _passwordSent = true;
+            await credentials.WritePasswordAsync(input).ConfigureAwait(false);
+        }
+
+        private async Task AnswerCodeAsync(DepotPrompt prompt, string? emailHint, TextWriter input, CancellationToken cancellationToken)
+        {
+            var method = prompt == DepotPrompt.EmailCode ? SteamGuardMethod.Email : SteamGuardMethod.AuthenticatorApp;
+            var challenge = new SteamGuardChallenge(method, emailHint, _codeRejected);
+            _codeRejected = false;
+            var code = (await interaction.RequestGuardCodeAsync(challenge, cancellationToken).ConfigureAwait(false))?.Trim();
+            if (string.IsNullOrEmpty(code) || code.Any(character => !char.IsAsciiLetterOrDigit(character)))
+            {
+                Abort("Steam sign-in was cancelled.");
+            }
+
+            lock (_sessionSecrets)
+            {
+                _sessionSecrets.Add(code!);
+            }
+
+            await input.WriteAsync(code + "\n").ConfigureAwait(false);
+            await input.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        private string Sanitize(string line)
+        {
+            if (credentials.PasswordAppearsIn(line))
+            {
+                return "[line withheld]";
+            }
+
+            lock (_sessionSecrets)
+            {
+                foreach (var secret in _sessionSecrets)
+                {
+                    if (secret.Length > 0)
+                    {
+                        line = line.Replace(secret, "[STEAM-ACCOUNT]", StringComparison.OrdinalIgnoreCase);
+                    }
+                }
+            }
+
+            return line;
+        }
+
+        private void SetMobileWaiting(bool waiting)
+        {
+            if (_mobileWaiting != waiting)
+            {
+                _mobileWaiting = waiting;
+                interaction.NotifyMobileConfirmation(waiting);
+            }
+        }
+
+        private void Abort(string reason)
+        {
+            _failure ??= reason;
+            _abort.Cancel();
+            _abort.Token.ThrowIfCancellationRequested();
+        }
+
+        private static async Task StopAsync(Process process)
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync().ConfigureAwait(false);
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+    }
+}

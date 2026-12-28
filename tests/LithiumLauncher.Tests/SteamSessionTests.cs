@@ -1,0 +1,216 @@
+using FakeDepotDownloader;
+using LithiumLauncher.Core.Components;
+using LithiumLauncher.Core.Steam;
+using LithiumLauncher.Tests.Support;
+
+namespace LithiumLauncher.Tests;
+
+[Collection("Steam")]
+public sealed class SteamSessionTests : IDisposable
+{
+    private const string Password = "correct-horse-battery";
+    private const string Code = "R2D2C";
+
+    private readonly TestWorkspace _workspace = new();
+    private readonly RecordingLog _log = new();
+    private readonly List<DepotDownloadUpdate> _updates = [];
+    private readonly HashSet<string> _tokensBefore = FindTokens();
+
+    [Fact]
+    public async Task DownloadSucceedsAndLeavesNoSteamTokenBehind()
+    {
+        var result = await RunAsync(new StubSteam("player_one", Password));
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.False(result.TokenLeftoversRemain);
+        Assert.Contains(_updates, update => update.Fraction == 0.25);
+        AssertNoTraces("player_one");
+    }
+
+    [Fact]
+    public async Task AuthenticatorCodeIsForwardedAndRetried()
+    {
+        var steam = new StubSteam("guard_app", Password, "WRONG", Code);
+
+        var result = await RunAsync(steam);
+
+        Assert.True(result.Succeeded, result.Failure);
+        Assert.Equal([false, true], steam.Challenges.Select(challenge => challenge.PreviousCodeRejected));
+        Assert.All(steam.Challenges, challenge => Assert.Equal(SteamGuardMethod.AuthenticatorApp, challenge.Method));
+        AssertNoTraces("guard_app");
+    }
+
+    [Fact]
+    public async Task EmailCodeIsForwardedWithItsHint()
+    {
+        var steam = new StubSteam("guard_email", Password, Code);
+
+        Assert.True((await RunAsync(steam)).Succeeded);
+
+        var challenge = Assert.Single(steam.Challenges);
+        Assert.Equal(SteamGuardMethod.Email, challenge.Method);
+        Assert.Equal("p***r@example.com", challenge.EmailHint);
+    }
+
+    [Fact]
+    public async Task MobileConfirmationIsAnnounced()
+    {
+        var steam = new StubSteam("mobile", Password);
+
+        Assert.True((await RunAsync(steam)).Succeeded);
+
+        Assert.Equal([true, false], steam.MobileNotices.ToArray());
+    }
+
+    [Fact]
+    public async Task CancellingTheCodePromptStopsTheTool()
+    {
+        var result = await RunAsync(new StubSteam("guard_app", Password, [null])).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("cancelled", result.Failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WrongPasswordIsExplainedAndNeverLogged()
+    {
+        const string Wrong = "hunter2-wrong-password";
+
+        var result = await RunAsync(new StubSteam("player_two", Wrong));
+
+        Assert.False(result.Succeeded);
+        Assert.Equal("Steam rejected that account name or password.", result.Failure);
+        AssertNoTraces("player_two", Wrong);
+    }
+
+    [Fact]
+    public async Task UnownedGameIsReportedEvenWhenTheToolExitsNormally()
+    {
+        var result = await RunAsync(new StubSteam("notowned", Password));
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("library", result.Failure, StringComparison.Ordinal);
+        AssertNoTraces("notowned");
+    }
+
+    [Fact]
+    public async Task CancellationKillsTheToolAndErasesItsToken()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var running = RunAsync(
+            new StubSteam("hang", Password),
+            cancellation.Token,
+            update =>
+            {
+                if (update.Fraction is not null)
+                {
+                    cancellation.Cancel();
+                }
+            });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(TimeSpan.FromSeconds(30)));
+
+        AssertNoTraces("hang");
+    }
+
+    [Fact]
+    public async Task PasswordIsNeverPlacedOnTheCommandLine()
+    {
+        using var credentials = new SteamCredentials("player_one", Password);
+        var runner = new DepotDownloaderRunner(ComponentManifest.LoadEmbedded().Game, _workspace.Paths, _log);
+
+        var start = runner.BuildStartInfo(new DepotDownloadRequest(TestComponents.FakeToolPath, _workspace.GameDirectory, true), credentials);
+
+        Assert.DoesNotContain(Password, start.ArgumentList);
+        Assert.DoesNotContain("-password", start.ArgumentList);
+        Assert.DoesNotContain("-remember-password", start.ArgumentList);
+        Assert.Contains("6426603215211043630", start.ArgumentList);
+        Assert.Contains("-validate", start.ArgumentList);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void LeftoversFromACrashAreErasedAtTheNextStart()
+    {
+        var storage = Path.Combine(_workspace.Root, "storage");
+        var journal = _workspace.Paths.TokenJournal;
+        var existing = _workspace.Write("storage/other/account.config", "belongs to the user");
+        _workspace.Write("app/steam-session.pending.json", """["other/account.config"]""");
+        var leftover = _workspace.Write("storage/Url.abc/AssemFiles/account.config", "token");
+
+        Assert.True(SteamTokenGuard.Recover(storage, journal));
+
+        Assert.False(File.Exists(leftover));
+        Assert.True(File.Exists(existing));
+        Assert.False(File.Exists(journal));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("-password")]
+    [InlineData("two words")]
+    [InlineData("quote\"name")]
+    public void UnsafeAccountNamesAreRejected(string username) =>
+        Assert.Throws<LithiumLauncher.Core.LauncherException>(() => new SteamCredentials(username, Password));
+
+    [Fact]
+    public void CredentialsNeverPrintThemselves()
+    {
+        using var credentials = new SteamCredentials("player_one", Password);
+
+        Assert.DoesNotContain("player_one", credentials.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Password, credentials.ToString(), StringComparison.Ordinal);
+    }
+
+    public void Dispose() => _workspace.Dispose();
+
+    private static HashSet<string> FindTokens() => Directory.Exists(SteamTokenGuard.DefaultStorageRoot)
+        ? Directory.EnumerateFiles(SteamTokenGuard.DefaultStorageRoot, SteamTokenGuard.TokenFileName, SearchOption.AllDirectories).ToHashSet()
+        : [];
+
+    private async Task<DepotDownloadResult> RunAsync(
+        StubSteam steam,
+        CancellationToken cancellationToken = default,
+        Action<DepotDownloadUpdate>? onUpdate = null)
+    {
+        Directory.CreateDirectory(_workspace.GameDirectory);
+        var runner = new DepotDownloaderRunner(ComponentManifest.LoadEmbedded().Game, _workspace.Paths, _log);
+        using var credentials = await steam.RequestCredentialsAsync("test", cancellationToken);
+        return await runner.RunAsync(
+            new DepotDownloadRequest(TestComponents.FakeToolPath, _workspace.GameDirectory, false),
+            credentials!,
+            steam,
+            new Relay(update =>
+            {
+                lock (_updates)
+                {
+                    _updates.Add(update);
+                }
+
+                onUpdate?.Invoke(update);
+            }),
+            cancellationToken);
+    }
+
+    private void AssertNoTraces(string username, string password = Password)
+    {
+        Assert.Equal(_tokensBefore, FindTokens());
+        Assert.False(File.Exists(_workspace.Paths.TokenJournal));
+        string[] secrets = [username, password, Code, "synthetic-refresh-token"];
+        var visible = _log.Lines.Concat(_updates.Select(update => update.Line ?? "")).ToArray();
+        Assert.NotEmpty(visible);
+        foreach (var secret in secrets)
+        {
+            Assert.DoesNotContain(visible, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));
+            foreach (var file in Directory.EnumerateFiles(_workspace.Root, "*", SearchOption.AllDirectories))
+            {
+                Assert.DoesNotContain(secret, File.ReadAllText(file), StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+
+    private sealed class Relay(Action<DepotDownloadUpdate> handler) : IProgress<DepotDownloadUpdate>
+    {
+        public void Report(DepotDownloadUpdate value) => handler(value);
+    }
+}

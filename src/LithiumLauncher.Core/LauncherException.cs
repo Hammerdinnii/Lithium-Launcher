@@ -1,0 +1,14 @@
+namespace LithiumLauncher.Core;
+
+public class LauncherException : Exception
+{
+    public LauncherException(string message)
+        : base(message)
+    {
+    }
+
+    public LauncherException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

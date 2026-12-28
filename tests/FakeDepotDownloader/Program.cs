@@ -1,0 +1,81 @@
+using System.IO.IsolatedStorage;
+using FakeDepotDownloader;
+
+const string ExpectedPassword = "correct-horse-battery";
+const string ExpectedCode = "R2D2C";
+
+string Argument(string name)
+{
+    var index = Array.IndexOf(args, name);
+    return index >= 0 && index + 1 < args.Length ? args[index + 1] : "";
+}
+
+if (Argument("-app") != "471710"
+    || Argument("-depot") != "471711"
+    || Argument("-manifest") != "6426603215211043630"
+    || args.Contains("-password")
+    || args.Contains("-remember-password"))
+{
+    Console.WriteLine("Error: unexpected arguments");
+    return 2;
+}
+
+var username = Argument("-username");
+Console.Write($"Enter account password for \"{username}\": ");
+var password = Console.ReadLine();
+Console.WriteLine();
+Console.Write("Connecting to Steam3...");
+Console.WriteLine(" Done!");
+Console.WriteLine($"Logging '{username}' into Steam3...");
+
+if (password != ExpectedPassword)
+{
+    Console.Error.WriteLine($"Failed to authenticate with Steam: Authentication failed with result InvalidPassword. ({password})");
+    return 1;
+}
+
+if (username.StartsWith("guard", StringComparison.Ordinal))
+{
+    var prompt = username.EndsWith("email", StringComparison.Ordinal)
+        ? "STEAM GUARD! Please enter the auth code sent to the email at p***r@example.com: "
+        : "STEAM GUARD! Please enter your 2-factor auth code from your authenticator app: ";
+    Console.Error.Write(prompt);
+    while (Console.ReadLine() != ExpectedCode)
+    {
+        Console.Error.WriteLine("The previous 2-factor auth code you have provided is incorrect.");
+        Console.Error.Write(prompt);
+    }
+}
+
+if (username == "mobile")
+{
+    Console.Error.WriteLine("STEAM GUARD! Use the Steam Mobile App to confirm your sign in...");
+    Thread.Sleep(200);
+}
+
+using (var storage = IsolatedStorageFile.GetUserStoreForAssembly())
+using (var stream = storage.OpenFile("account.config", FileMode.Create, FileAccess.Write))
+using (var writer = new StreamWriter(stream))
+{
+    writer.Write($"{username}|synthetic-refresh-token");
+}
+
+Console.WriteLine(" Done!");
+if (username == "notowned")
+{
+    Console.WriteLine("Depot 471711 is not available from this account.");
+    return 0;
+}
+
+var directory = Argument("-dir");
+Console.WriteLine(" 25.00% " + Path.Combine(directory, "GameAssembly.dll"));
+if (username == "hang")
+{
+    SyntheticGame.WriteDepotConfig(directory, ulong.MaxValue);
+    Thread.Sleep(Timeout.Infinite);
+}
+
+SyntheticGame.Write(directory);
+Console.WriteLine("100.00% " + Path.Combine(directory, "SyntheticGame_Data", "level0"));
+Console.WriteLine("Total downloaded: 4 bytes (4 bytes uncompressed) from 1 depots");
+return 0;

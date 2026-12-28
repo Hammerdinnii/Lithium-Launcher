@@ -1,0 +1,59 @@
+# Decisions
+
+Choices made where the brief left room. Newest entries are at the bottom.
+
+## 1. Repository name
+
+The work lives in `Hammerdinnii/Lithium-Launcher`. The brief said `LithiumRR-Launcher`, but no repository with that name exists on the account. Attestation commands must match the real name, so every link and command uses `Hammerdinnii/Lithium-Launcher`. If the repository is renamed, update `RepositorySlug` in `src/LithiumLauncher.Core/BuildInfo.cs` and the README.
+
+## 2. Default server address
+
+The real LithiumRR address was not provided. The launcher does not guess one, because someone else could register it. `manifests/server-defaults.json` holds the address and the Photon App IDs and starts empty. The owner edits it in GitHub's web UI. It is part of the attested source, so anyone can see what a release connects to. While it is empty, Play stays off and the launcher asks for an address.
+
+A player's settings file stores only values they changed. If the official address moves, a new release reaches everyone who never overrode it.
+
+## 3. Server address rules
+
+The pinned redirector replaces only the host name of `ns.rec.net` requests. It ignores the scheme, port, and path. The launcher therefore accepts only `https://host` on port 443 and explains why anything else is rejected, instead of accepting an address the game would silently ignore.
+
+## 4. Redirector plugin
+
+The launcher uses `RecNetPlugin.dll` from `recflare/patch`, tag `20230414.2`. It is MIT licensed, targets this exact Steam manifest, and documents that it works with any compatible server.
+
+The plugin turns off EasyAntiCheat, TLS certificate checks, and image signature checks inside the game. The README and the Verify Trust page say so. The launcher also forces the plugin's `Debug` option off before every launch, because that option writes passwords and tokens to the game log.
+
+## 5. Steam sign-in and DepotDownloader
+
+DepotDownloader 3.4.0 saves the account name and a Steam refresh token to `account.config` in .NET isolated storage after every sign-in, even without `-remember-password`. Blocking that write makes its sign-in fail. The official, unmodified tool therefore cannot meet a strict "never touches the disk" rule by itself.
+
+The launcher does this instead:
+
+- The password and Steam Guard codes go over standard input. They are never on the command line or in any launcher file or log.
+- The tool runs from a new folder each time, so its storage never mixes with a player's own copy of DepotDownloader.
+- A watcher overwrites and deletes `account.config` within a fraction of a second, and again when the tool stops.
+- On Windows the tool is tied to the launcher and stops if the launcher stops.
+- If the PC loses power mid-download, the next launcher start erases the leftover file.
+
+What remains: for a moment, the account name and token exist on disk. Removing that completely would need a patched DepotDownloader built in public CI, with its source published under GPL-2.0.
+
+## 6. Status API
+
+No server contract existed, so `docs/status-api.md` defines a small one. Only `online` is required. A bad optional value shows as unknown, never as zero. A web page that returns HTTP 200 is not treated as an online server.
+
+## 7. Detecting and checking the game
+
+DepotDownloader records which Steam manifest finished downloading. The launcher reads that record to recognise build `20230414`. File sizes are not used, because the tool creates full-size files before it fills them.
+
+"Verify & Repair" compares each game file with the SHA-1 in Steam's own file list, offline. Steam sign-in is needed only when files are missing or damaged. This finds corruption. It does not prove that nobody edited both a file and the local list.
+
+## 8. Checking installed components
+
+Expected hashes are embedded in the launcher. For archives, every installed file is compared with the pinned archive, which is itself checked first. If the pinned archive is not available, the result is "cannot verify", never "verified". Play is refused when a component was modified. Extra plugins are listed but do not block Play.
+
+## 9. BepInEx's own download
+
+On first launch BepInEx normally downloads Unity reference libraries from `unity.bepinex.dev` without checking a hash. The launcher installs those libraries itself from a pinned entry and turns BepInEx's download off. If the game's Unity version has no pin, setup stops and names the version.
+
+## 10. Launch flags
+
+Screen and VR modes use `+mode:screen` and `+mode:vr`, which players documented on the Steam forums. They are data in `manifests/components.json`, so they can change without code. The game's `.exe` is found by Unity's naming rule (`Name.exe` next to `Name_Data`) because no public source confirms its name for this build.

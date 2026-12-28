@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "game": {
+    "label": "20230414",
+    "appId": 471710,
+    "depotId": 471711,
+    "manifestId": "6426603215211043630",
+    "launchArguments": {
+      "VR": ["+mode:vr"],
+      "Screen": ["+mode:screen"]
+    }
+  },
+  "components": [
+    {
+      "id": "depotdownloader",
+      "displayName": "DepotDownloader",
+      "version": "3.4.0",
+      "kind": "zip",
+      "url": "https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_3.4.0/DepotDownloader-windows-x64.zip",
+      "sha256": "41c9e9f0df54b3ad02e67a11726756e5c73283bd7c2e1b04acfa5ae4c2ed3767",
+      "sizeBytes": 33474005,
+      "entryPoint": "DepotDownloader.exe",
+      "license": "GPL-2.0",
+      "homepage": "https://github.com/SteamRE/DepotDownloader"
+    },
+    {
+      "id": "bepinex",
+      "displayName": "BepInEx 6 IL2CPP (win-x64)",
+      "version": "6.0.0-pre.2",
+      "kind": "zip",
+      "url": "https://github.com/BepInEx/BepInEx/releases/download/v6.0.0-pre.2/BepInEx-Unity.IL2CPP-win-x64-6.0.0-pre.2.zip",
+      "sha256": "616ec7eb06cf11b2a0000e8fcef04d1b12bb58e84a2e0bdac9523234fc193ceb",
+      "sizeBytes": 34146254,
+      "entryPoint": "winhttp.dll",
+      "license": "LGPL-2.1",
+      "homepage": "https://github.com/BepInEx/BepInEx"
+    },
+    {
+      "id": "redirector",
+      "displayName": "RecNet redirector plugin (20230414)",
+      "version": "20230414.2",
+      "kind": "file",
+      "url": "https://github.com/recflare/patch/releases/download/20230414.2/RecNetPlugin.dll",
+      "sha256": "6c3fcc3bfd17ac3692f47e43add08355e302395dd63f910f4a9d8ef9a2b492d9",
+      "sizeBytes": 45056,
+      "entryPoint": "BepInEx/plugins/RecNetPlugin.dll",
+      "configFile": "BepInEx/config/net.rec.plugin.cfg",
+      "license": "MIT",
+      "homepage": "https://github.com/recflare/patch"
+    }
+  ],
+  "unityLibraries": {
+    "urlTemplate": "https://unity.bepinex.dev/libraries/{VERSION}.zip",
+    "pins": []
+  }
+}
