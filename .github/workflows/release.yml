@@ -67,6 +67,15 @@ jobs:
           "tag=$env:TAG" >> $env:GITHUB_OUTPUT
           "number=$($env:TAG.Substring(1))" >> $env:GITHUB_OUTPUT
 
+      - name: Check the server defaults
+        shell: pwsh
+        run: |
+          $defaults = Get-Content manifests/server-defaults.json -Raw | ConvertFrom-Json
+          $values = $defaults.serverUrl, $defaults.photon.realtimeAppId, $defaults.photon.voiceAppId, $defaults.photon.chatAppId
+          if ($values | Where-Object { -not $_ }) {
+            Write-Output "::warning title=Server defaults are not complete::Players will have to enter the server address and Photon App IDs in Settings."
+          }
+
       - name: Install .NET 8
         uses: actions/setup-dotnet@v6
         with:

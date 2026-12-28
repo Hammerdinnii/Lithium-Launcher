@@ -109,6 +109,23 @@ public sealed class ComponentVerificationTests : IDisposable
         Assert.All(manifest.Components, component => Assert.Equal("https", component.Url.Scheme));
     }
 
+    [Theory]
+    [InlineData("2019.4.40")]
+    [InlineData("2020.3.33")]
+    [InlineData("2021.3.23")]
+    public void EmbeddedManifestPinsUnityLibraries(string unityVersion)
+    {
+        var catalog = ComponentManifest.LoadEmbedded().UnityLibraries;
+
+        var component = catalog.Find(unityVersion);
+
+        Assert.NotNull(component);
+        Assert.Equal($"https://unity.bepinex.dev/libraries/{unityVersion}.zip", component.Url.AbsoluteUri);
+        Assert.All(catalog.Pins, pin => Assert.True(Sha256Hash.IsPinned(pin.Sha256)));
+        Assert.Equal(catalog.Pins.Count, catalog.Pins.Select(pin => pin.Version).Distinct().Count());
+        Assert.Null(catalog.Find("1.2.3"));
+    }
+
     [Fact]
     public void ManifestWithoutAPinIsRejected()
     {

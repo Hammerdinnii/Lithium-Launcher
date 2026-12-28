@@ -4,12 +4,12 @@ LithiumRR Launcher is MIT licensed. See [LICENSE](LICENSE).
 
 ## Downloaded on the player's PC, never bundled
 
-The launcher downloads these projects from their own release pages and checks each file against the SHA-256 in [`manifests/components.json`](manifests/components.json). None of them is stored in this repository or inside the launcher.
+The launcher downloads these projects from their own release pages and build servers and checks each file against the SHA-256 in [`manifests/components.json`](manifests/components.json). None of them is stored in this repository or inside the launcher.
 
 | Project | Licence | Source |
 | --- | --- | --- |
 | DepotDownloader | GPL-2.0 | https://github.com/SteamRE/DepotDownloader |
-| BepInEx 6 (IL2CPP) | LGPL-2.1 | https://github.com/BepInEx/BepInEx |
+| BepInEx 6 (IL2CPP) | LGPL-2.1 | https://github.com/BepInEx/BepInEx, built files from https://builds.bepinex.dev |
 | RecNet Plugin (`20230414` redirector) | MIT, Copyright (c) 2026 djdevin | https://github.com/recflare/patch |
 | Unity reference libraries for BepInEx | Hosted by the BepInEx project | https://unity.bepinex.dev |
 

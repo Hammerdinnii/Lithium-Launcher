@@ -4,7 +4,7 @@
 | --- | --- |
 | 1. Core engine, SHA-256 verifier, sanitized diagnostics | Done |
 | 2. Dark desktop UI | Done |
-| 3. Cloud build, checksums, attestations, README | In progress |
+| 3. Cloud build, checksums, attestations, README | Done |
 
 ## Milestone 1
 
@@ -22,7 +22,7 @@
 - Play, Setup & Repair, Settings & Diagnostics, and Verify Trust pages on Avalonia 11.3.
 - Steam sign-in and Steam Guard prompts that clear their fields as soon as they are submitted.
 - Screen and VR toggle, live status pill, player count, and Weekly Challenge card.
-- Headless tests open the real window and run setup, sign-in, cancel, and settings. The suite has 190 tests.
+- Headless tests open the real window and run setup, sign-in, cancel, and settings. The suite had 190 tests at this point.
 
 ## Milestone 3
 
@@ -30,3 +30,11 @@
 - `release.yml`: Windows build, `SHA256SUMS.txt`, build attestation, self-check, and GitHub Release.
 - README with player steps, verification commands, and browser-only release steps.
 - Both workflows pass `actionlint` and `shellcheck`.
+- BepInEx build 785 and 116 Unity library archives are pinned. Setup was run against the real downloads with a stand-in game folder: Unity 2019.4.40, 2020.3.33, and 2021.3.16 completed, and the unpinned 2022.3.5 stopped as intended.
+- 193 tests.
+
+## Not tested yet
+
+- A real Steam download and a real game launch. Both need a Windows PC and a Steam account that owns the game.
+- The Windows `.exe` on Windows. The first CI run covers this once GitHub Actions can start jobs.
+- The release workflow itself. It needs the repository to be public.

@@ -81,3 +81,13 @@ Near-black neutral surfaces, one crimson accent taken from the colour of a lithi
 ## 15. Windows checks in CI
 
 CI runs the tests on Linux and Windows, because the code that ties DepotDownloader to the launcher exists only on Windows. The Windows job also publishes the single `.exe`, starts it, and waits for its window. The release does the same with the file it ships.
+
+## 16. BepInEx build 785
+
+The redirector was compiled against Il2CppInterop 1.5.3. The last BepInEx release on GitHub, `6.0.0-pre.2`, has 1.4.6 and is too old. The launcher pins `6.0.0-be.785` from the official build server, builds.bepinex.dev. It was the newest build when the plugin was released on 5 August 2026, and it contains exactly version 1.5.3. Build 794 moved to 1.6 and was not chosen.
+
+The build server does not publish checksums. The pinned hash is the file as downloaded twice on 28 December 2026, and the commit stamped inside it, `6abdba4`, is in the public BepInEx repository.
+
+## 17. Unity library pins
+
+No public source confirms which Unity version build `20230414` uses. The launcher reads it from the player's own game files. `manifests/components.json` pins all 116 matching archives for Unity 2019.4.0 to 2019.4.40, 2020.3.0 to 2020.3.48, and 2021.3.0 to 2021.3.25. Any other version stops setup and names the version, so that its pin can be added.
