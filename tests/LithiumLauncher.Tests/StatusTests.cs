@@ -28,6 +28,32 @@ public sealed class StatusTests
         }
         """;
 
+    private const string LithiumServerStatus = """
+        {
+          "status": "ok",
+          "summary": "All 3 checks passed",
+          "checkedAt": "2026-12-28T10:44:57.321Z",
+          "version": "1.0.0",
+          "build": "20230414",
+          "startedAt": "2026-12-28T10:09:26.501Z",
+          "uptimeSeconds": 2130,
+          "checks": [{ "id": "database", "name": "Database", "ok": true, "word": "Answering", "detail": "Replied in 5.64 ms" }],
+          "database": { "ok": true, "latencyMs": 5.64, "driver": "better-sqlite3", "schemaVersion": 9 },
+          "hub": { "ok": true, "latencyMs": 0.09, "connections": 0 },
+          "players": { "online": 7, "registered": 31 },
+          "instances": { "active": 2 },
+          "weekly": {
+            "theme": "Crescendo of the Blood Moon",
+            "startsAt": "2026-12-28T00:00:00.000Z",
+            "endsAt": "2027-01-04T00:00:00.000Z",
+            "challenges": ["Complete Crescendo of the Blood Moon", "Defeat 25 enemies in Crescendo of the Blood Moon"],
+            "reward": "Maker Pen (Gold)"
+          },
+          "costGoal": null,
+          "transparency": { "days": 30, "reportsReceived": 0 }
+        }
+        """;
+
     [Fact]
     public void FullStatusIsParsed()
     {
@@ -41,6 +67,42 @@ public sealed class StatusTests
         Assert.Equal("Win three Quests", status.WeeklyChallenge.Description);
         Assert.Equal("500 tokens", status.WeeklyChallenge.Reward);
         Assert.Equal(new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero), status.WeeklyChallenge.EndsAt);
+    }
+
+    [Fact]
+    public void LithiumServerStatusIsParsed()
+    {
+        var status = Parse(LithiumServerStatus);
+
+        Assert.Equal(ServerState.Online, status.State);
+        Assert.Null(status.Message);
+        Assert.Equal(7, status.PlayersOnline);
+        Assert.Null(status.PlayersMax);
+        Assert.Equal("Crescendo of the Blood Moon", status.WeeklyChallenge!.Title);
+        Assert.Equal(
+            "Complete Crescendo of the Blood Moon\nDefeat 25 enemies in Crescendo of the Blood Moon",
+            status.WeeklyChallenge.Description);
+        Assert.Equal("Maker Pen (Gold)", status.WeeklyChallenge.Reward);
+        Assert.Equal(new DateTimeOffset(2027, 1, 4, 0, 0, 0, TimeSpan.Zero), status.WeeklyChallenge.EndsAt);
+    }
+
+    [Fact]
+    public void DegradedServerExplainsWhatIsWrong()
+    {
+        var status = Parse("""{"status":"degraded","summary":"The database is not answering","players":null,"weekly":null}""");
+
+        Assert.Equal(ServerState.Degraded, status.State);
+        Assert.Equal("The database is not answering", status.Message);
+        Assert.Null(status.PlayersOnline);
+        Assert.Null(status.WeeklyChallenge);
+    }
+
+    [Fact]
+    public void ChallengeGoalsAreLimitedAndBadOnesSkipped()
+    {
+        var status = Parse("""{"status":"ok","weekly":{"theme":"Paintball","challenges":[1,"a","",null,"b\nc","d","e","f","g"]}}""");
+
+        Assert.Equal("a\nb c\nd\ne\nf", status.WeeklyChallenge!.Description);
     }
 
     [Fact]
@@ -67,8 +129,10 @@ public sealed class StatusTests
     [InlineData("[]")]
     [InlineData("{}")]
     [InlineData("""{"online":"yes"}""")]
+    [InlineData("""{"online":"yes","status":"ok"}""")]
+    [InlineData("""{"status":"fine"}""")]
     [InlineData("<html></html>")]
-    public void ResponsesWithoutAnOnlineFlagAreRejected(string json) => Assert.ThrowsAny<JsonException>(() => Parse(json));
+    public void ResponsesWithoutAClearStateAreRejected(string json) => Assert.ThrowsAny<JsonException>(() => Parse(json));
 
     [Fact]
     public void ServerTextIsLimitedAndFlattened()
@@ -82,7 +146,7 @@ public sealed class StatusTests
     [Fact]
     public async Task HealthyServerIsOnline()
     {
-        var status = await GetAsync(new StubHttpHandler().Json($"{Server}/status", FullStatus).Json($"{Server}/health", Healthy));
+        var status = await GetAsync(new StubHttpHandler().Json($"{Server}/status.json", FullStatus).Json($"{Server}/health", Healthy));
 
         Assert.Equal(ServerState.Online, status.State);
         Assert.Equal(42, status.PlayersOnline);
@@ -92,7 +156,7 @@ public sealed class StatusTests
     public async Task FailingHealthCheckMarksTheServerDegraded()
     {
         var status = await GetAsync(new StubHttpHandler()
-            .Json($"{Server}/status", FullStatus)
+            .Json($"{Server}/status.json", FullStatus)
             .Json($"{Server}/health", "{}", HttpStatusCode.ServiceUnavailable));
 
         Assert.Equal(ServerState.Degraded, status.State);
@@ -103,7 +167,7 @@ public sealed class StatusTests
     public async Task HealthAloneMeansUpWithoutDetails()
     {
         var status = await GetAsync(new StubHttpHandler()
-            .Json($"{Server}/status", "missing", HttpStatusCode.NotFound)
+            .Json($"{Server}/status.json", "missing", HttpStatusCode.NotFound)
             .Json($"{Server}/health", Healthy));
 
         Assert.Equal(ServerState.Degraded, status.State);
@@ -114,7 +178,7 @@ public sealed class StatusTests
     public async Task WebPageIsNotMistakenForAServer()
     {
         var status = await GetAsync(new StubHttpHandler()
-            .Json($"{Server}/status", "<html>parked</html>")
+            .Json($"{Server}/status.json", "<html>parked</html>")
             .Json($"{Server}/health", "<html>parked</html>"));
 
         Assert.Equal(ServerState.Offline, status.State);
@@ -127,7 +191,7 @@ public sealed class StatusTests
     [Fact]
     public async Task SlowServerTimesOut()
     {
-        var handler = new StubHttpHandler().Hang($"{Server}/status").Hang($"{Server}/health");
+        var handler = new StubHttpHandler().Hang($"{Server}/status.json").Hang($"{Server}/health");
         var client = new LithiumStatusClient(handler.CreateClient(), TimeSpan.FromMilliseconds(100));
 
         var status = await client.GetStatusAsync(Server);
@@ -141,7 +205,7 @@ public sealed class StatusTests
     {
         var huge = $$"""{"online":true,"message":"{{new string('x', LithiumStatusClient.MaxResponseBytes)}}"}""";
 
-        Assert.Equal(ServerState.Offline, (await GetAsync(new StubHttpHandler().Json($"{Server}/status", huge))).State);
+        Assert.Equal(ServerState.Offline, (await GetAsync(new StubHttpHandler().Json($"{Server}/status.json", huge))).State);
     }
 
     [Theory]
@@ -161,7 +225,7 @@ public sealed class StatusTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        var client = new LithiumStatusClient(new StubHttpHandler().Hang($"{Server}/status").CreateClient());
+        var client = new LithiumStatusClient(new StubHttpHandler().Hang($"{Server}/status.json").CreateClient());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetStatusAsync(Server, cancelled.Token));
     }

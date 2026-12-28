@@ -20,7 +20,7 @@ public sealed class LithiumStatusClient(HttpClient httpClient, TimeSpan? timeout
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_timeout);
 
-        var statusTask = ReadStatusAsync(new Uri(address, "status"), deadline.Token);
+        var statusTask = ReadStatusAsync(new Uri(address, "status.json"), deadline.Token);
         var healthTask = ReadHealthAsync(new Uri(address, "health"), deadline.Token);
         await Task.WhenAll(statusTask, healthTask).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();

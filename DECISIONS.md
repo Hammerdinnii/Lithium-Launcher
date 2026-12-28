@@ -38,7 +38,7 @@ What remains: for a moment, the account name and token exist on disk. Removing t
 
 ## 6. Status API
 
-No server contract existed, so `docs/status-api.md` defines a small one. Only `online` is required. A bad optional value shows as unknown, never as zero. A web page that returns HTTP 200 is not treated as an online server.
+The launcher reads the `/status.json` report that the LithiumRR server already publishes. `/status` is a web page for people. `docs/status-api.md` lists the fields it uses. Only `status` is required. A bad optional value shows as unknown, never as zero. A web page that returns HTTP 200 is not treated as an online server.
 
 ## 7. Detecting and checking the game
 

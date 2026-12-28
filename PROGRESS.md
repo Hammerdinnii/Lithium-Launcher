@@ -9,7 +9,7 @@
 ## Milestone 1
 
 - Typed settings with owner-controlled defaults in `manifests/server-defaults.json`.
-- Status client for `/status` and `/health`.
+- Status client for `/status.json` and `/health`.
 - Pinned component manifest, verified downloads, zip-slip-safe extraction.
 - Build `20230414` detection and offline SHA-1 checking against Steam's own file list.
 - DepotDownloader runner with password over stdin, Steam Guard forwarding, and token erasure.
@@ -32,7 +32,7 @@
 - Both workflows pass `actionlint` and `shellcheck`.
 - BepInEx build 785 and 116 Unity library archives are pinned. Setup was run against the real downloads with a stand-in game folder: Unity 2019.4.40, 2020.3.33, and 2021.3.16 completed, and the unpinned 2022.3.5 stopped as intended.
 - Private testing: attestations wait until the repository is public, test builds identify themselves, and server defaults come from secrets or an ignored local file.
-- 196 tests.
+- 201 tests.
 
 ## Not tested yet
 
