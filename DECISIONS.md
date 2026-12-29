@@ -217,3 +217,9 @@ With the Steam Mobile App, Steam asks for approval on the phone. **Type a code i
 The Steam tool writes to two separate streams, so an older line can arrive after the notice about the phone. Lines that belong to the time before the approval do not end the wait.
 
 On Windows, a read from a silent program cannot be cancelled. Cancel therefore ends the Steam tool first, and the read ends with it.
+
+## 32. The first-launch note
+
+On its first start, BepInEx builds its own copies of the game's code files. This takes about a minute and shows only a black console window. Closing that window ends the game.
+
+BepInEx writes `BepInEx/interop/assembly-hash.txt` last, when this work is finished. The launcher shows the note while that file is missing. Nothing is saved in the launcher's own settings, so a new install or a cleared folder shows the note again by itself.

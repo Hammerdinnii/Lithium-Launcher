@@ -160,6 +160,47 @@ public sealed class AppFlowTests(HeadlessApp app)
     });
 
     [Fact]
+    public Task FirstLaunchNoteStaysUntilTheModFilesAreFinished() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        var play = harness.Main.Play;
+        Assert.DoesNotContain(PlayViewModel.FirstLaunchNote, harness.VisibleText, StringComparison.Ordinal);
+
+        var playing = play.PrimaryCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => play.Stage == PlayStage.Playing);
+
+        Assert.Contains(PlayViewModel.FirstLaunchNote, harness.VisibleText, StringComparison.Ordinal);
+        Assert.Contains("Rec Room is starting for the first time.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("play-first-launch");
+
+        harness.Workspace.Write("game/BepInEx/interop/assembly-hash.txt", "0123456789abcdef0123456789abcdef");
+        await AppHarness.WaitForAsync(() => !play.ShowFirstLaunchNote);
+
+        Assert.DoesNotContain(PlayViewModel.FirstLaunchNote, harness.VisibleText, StringComparison.Ordinal);
+        Assert.Contains("Rec Room is running. Keep the black window open while you play.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Games.Current!.Exit(0);
+        await playing;
+        Assert.Equal("Files verified. Ready to go.", play.Hint);
+
+        playing = play.PrimaryCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => play.Stage == PlayStage.Playing);
+
+        Assert.False(play.ShowFirstLaunchNote);
+        Assert.Equal("Rec Room is running.", play.Hint);
+        harness.Games.Current!.Exit(0);
+        await playing;
+
+        Directory.Delete(Path.Combine(harness.Workspace.GameDirectory, "BepInEx", "interop"), recursive: true);
+        playing = play.PrimaryCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => play.Stage == PlayStage.Playing);
+
+        Assert.Contains(PlayViewModel.FirstLaunchNote, harness.VisibleText, StringComparison.Ordinal);
+        harness.Games.Current!.Exit(0);
+        await playing;
+    });
+
+    [Fact]
     public Task MissingConnectorIsShownWhileTheGameRunsAndCanBeDismissed() => app.RunAsync(async () =>
     {
         using var harness = new AppHarness(gameInstalled: true);
@@ -172,6 +213,7 @@ public sealed class AppFlowTests(HeadlessApp app)
         await AppHarness.WaitForAsync(() => play.HasGameProblem);
 
         Assert.Contains("Close Rec Room, then click Repair Game Files.", harness.VisibleText, StringComparison.Ordinal);
+        Assert.DoesNotContain(PlayViewModel.FirstLaunchNote, harness.VisibleText, StringComparison.Ordinal);
         harness.Capture("play-connector-missing");
         play.DismissGameProblemCommand.Execute(null);
         harness.Games.Current!.Exit(0);

@@ -29,7 +29,12 @@ public sealed class SystemGameStarter : IGameStarter
     }
 }
 
-public sealed record GameSession(IGameProcess Process, string InstallDirectory, Configuration.LaunchMode Mode, GameLogs Logs) : IDisposable
+public sealed record GameSession(
+    IGameProcess Process,
+    string InstallDirectory,
+    Configuration.LaunchMode Mode,
+    GameLogs Logs,
+    bool IsFirstLaunch = false) : IDisposable
 {
     public void Dispose() => Process.Dispose();
 }

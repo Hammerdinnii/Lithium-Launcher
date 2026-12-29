@@ -26,6 +26,9 @@ public enum PlayStage
 
 public sealed partial class PlayViewModel : ObservableObject
 {
+    public const string FirstLaunchNote =
+        "The first launch takes about 1 minute while the mod files are set up. Please leave the black console window open.";
+
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
 
     private readonly AppServices _services;
@@ -36,6 +39,8 @@ public sealed partial class PlayViewModel : ObservableObject
     private string? _launchError;
     private bool _isLaunching;
     private bool _isRunning;
+    private bool _isFirstLaunch;
+    private bool _isPreparing;
     private VrReadiness _vr;
 
     [ObservableProperty]
@@ -67,7 +72,7 @@ public sealed partial class PlayViewModel : ObservableObject
     private bool _showVrHint;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasGameProblem), nameof(GameProblemTitle), nameof(GameProblemMessage))]
+    [NotifyPropertyChangedFor(nameof(HasGameProblem), nameof(GameProblemTitle), nameof(GameProblemMessage), nameof(ShowFirstLaunchNote))]
     private GameProblem? _gameProblem;
 
     public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, NoticesViewModel notices, Action openDetails)
@@ -124,6 +129,8 @@ public sealed partial class PlayViewModel : ObservableObject
     public bool IsInstalling => Stage == PlayStage.Installing;
 
     public bool IsReady => Stage == PlayStage.Ready;
+
+    public bool ShowFirstLaunchNote => Stage == PlayStage.Playing && _isPreparing && !HasGameProblem;
 
     public bool HasTechnicalDetails => TechnicalDetails is not null;
 
@@ -246,8 +253,13 @@ public sealed partial class PlayViewModel : ObservableObject
             using var session = await Task.Run(() => _services.Launcher.StartAsync(config));
             _isLaunching = false;
             _isRunning = true;
+            _isFirstLaunch = _isPreparing = session.IsFirstLaunch;
             Refresh();
-            await _services.WatchGameAsync(session, new Progress<GameProblem>(problem => GameProblem = problem), _polling.Token);
+            await _services.WatchGameAsync(
+                session,
+                new Progress<GameProblem>(problem => GameProblem = problem),
+                new Progress<TimeSpan>(_ => FinishFirstLaunch()),
+                _polling.Token);
         }
         catch (OperationCanceledException)
         {
@@ -268,6 +280,12 @@ public sealed partial class PlayViewModel : ObservableObject
         {
             await _setup.InspectAsync();
         }
+    }
+
+    private void FinishFirstLaunch()
+    {
+        _isPreparing = false;
+        Refresh();
     }
 
     private void OnSetupChanged(object? sender, PropertyChangedEventArgs arguments)
@@ -310,6 +328,7 @@ public sealed partial class PlayViewModel : ObservableObject
         HasProblem = problem is not null && (problem != failure || _setup.HasProblem);
         TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;
         Hint = problem ?? DescribeStage();
+        OnPropertyChanged(nameof(ShowFirstLaunchNote));
         PrimaryCommand.NotifyCanExecuteChanged();
         RepairGameCommand.NotifyCanExecuteChanged();
     }
@@ -346,6 +365,8 @@ public sealed partial class PlayViewModel : ObservableObject
         PlayStage.Install => DescribeInstall(),
         PlayStage.Waiting => DescribeWaiting(),
         PlayStage.Ready => "Files verified. Ready to go.",
+        PlayStage.Playing when _isPreparing => "Rec Room is starting for the first time.",
+        PlayStage.Playing when _isFirstLaunch => "Rec Room is running. Keep the black window open while you play.",
         PlayStage.Playing => "Rec Room is running.",
         PlayStage.Checking when _report?.IsInstalled == true && !_services.CanConnect => "Asking the server…",
         _ => "Checking your files…"

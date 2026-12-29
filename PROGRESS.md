@@ -121,6 +121,11 @@ A full test with the real game, the live server, and a real Steam account.
 - The repair bar fills up, screen readers read the names of the pages, and the Steam tool no longer fills the log.
 - 600 tests.
 
+## Milestone 11
+
+- The first launch after an install says that it takes about a minute and that the black console window must stay open. The note goes away when the mod files are finished, and later launches do not show it.
+- 606 tests.
+
 ## Not tested yet
 
 - VR with a headset.

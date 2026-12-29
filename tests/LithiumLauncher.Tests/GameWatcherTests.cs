@@ -412,6 +412,40 @@ public sealed class GameWatcherTests : IDisposable
         return scanner;
     }
 
+    [Fact]
+    public async Task FirstLaunchIsReportedOnceWhenTheModFilesAreFinished()
+    {
+        var prepared = new List<TimeSpan>();
+        var watching = WatchAsync(isFirstLaunch: true, prepared: prepared);
+        _workspace.Write("game/BepInEx/interop/Assembly-CSharp.dll", "half");
+        await Task.Delay(100);
+        Assert.Empty(prepared);
+
+        _workspace.Write("game/BepInEx/interop/assembly-hash.txt", "0123456789abcdef0123456789abcdef");
+        await AppHarness.WaitForAsync(() => prepared.Count > 0);
+        await Task.Delay(100);
+        _game.Exit(0);
+        await watching;
+
+        Assert.Single(prepared);
+        Assert.Single(_log.Lines, line => line.Contains("the first start finished its setup", StringComparison.Ordinal));
+        Assert.Empty(_reported);
+    }
+
+    [Fact]
+    public async Task LaterLaunchesReportNoFirstLaunch()
+    {
+        var prepared = new List<TimeSpan>();
+        _workspace.Write("game/BepInEx/interop/assembly-hash.txt", "0123456789abcdef0123456789abcdef");
+        var watching = WatchAsync(prepared: prepared);
+        await Task.Delay(100);
+        _game.Exit(0);
+        await watching;
+
+        Assert.Empty(prepared);
+        Assert.DoesNotContain(_log.Lines, line => line.Contains("first start", StringComparison.Ordinal));
+    }
+
     private void WriteLog(string text) => File.WriteAllText(GameLogs.GetPath(_workspace.GameDirectory), text);
 
     private Task<GameSessionSummary> WatchAsync(
@@ -419,14 +453,17 @@ public sealed class GameWatcherTests : IDisposable
         GameWatchOptions? options = null,
         LaunchMode mode = LaunchMode.Screen,
         GameLogs? logs = null,
+        bool isFirstLaunch = false,
+        List<TimeSpan>? prepared = null,
         CancellationToken cancellationToken = default) => new GameWatcher(_log, options ?? Options).WatchAsync(
-            new GameSession(_game, _workspace.GameDirectory, mode, logs ?? GameLogs.Begin(_workspace.GameDirectory)),
+            new GameSession(_game, _workspace.GameDirectory, mode, logs ?? GameLogs.Begin(_workspace.GameDirectory), isFirstLaunch),
             checks ?? new GameChecks(),
-            new Collector(_reported),
+            new Collector<GameProblem>(_reported),
+            new Collector<TimeSpan>(prepared ?? []),
             cancellationToken);
 
-    private sealed class Collector(List<GameProblem> problems) : IProgress<GameProblem>
+    private sealed class Collector<T>(List<T> items) : IProgress<T>
     {
-        public void Report(GameProblem value) => problems.Add(value);
+        public void Report(T value) => items.Add(value);
     }
 }

@@ -183,6 +183,7 @@ public sealed class AppServices
     public async Task<GameSessionSummary> WatchGameAsync(
         GameSession session,
         IProgress<GameProblem> problems,
+        IProgress<TimeSpan>? firstLaunchPrepared = null,
         CancellationToken cancellationToken = default)
     {
         LastSession = null;
@@ -198,7 +199,7 @@ public sealed class AppServices
             },
             IsSteamVrInstalled = VrRuntimes.IsSteamVrInstalled
         };
-        return LastSession = await Watcher.WatchAsync(session, checks, problems, cancellationToken);
+        return LastSession = await Watcher.WatchAsync(session, checks, problems, firstLaunchPrepared, cancellationToken);
     }
 
     public Task<SupportBundle> ExportSupportBundleAsync(SetupReport? setup)
