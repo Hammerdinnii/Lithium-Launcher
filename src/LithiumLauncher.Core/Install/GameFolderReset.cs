@@ -69,7 +69,7 @@ public sealed class GameFolderReset(GameTarget game, AppPaths paths, ILauncherLo
         return InstallReceipt.Read(folder.FullName)?.Claims(folder.FullName) == true ? FindForeignContents(folder) : NotOurs;
     }
 
-    public string? Delete(string directory)
+    public async Task<string?> DeleteAsync(string directory)
     {
         if (FindRefusal(directory) is { } refusal)
         {
@@ -89,21 +89,29 @@ public sealed class GameFolderReset(GameTarget game, AppPaths paths, ILauncherLo
             throw new LauncherException("Nothing was deleted, because a file in the game folder is open in another program. Close Rec Room and any open game folders, then try again.", exception);
         }
 
+        AllowDeletion(removing);
+        if (await FolderCleanup.TryDeleteAsync(removing).ConfigureAwait(false) is { } problem)
+        {
+            log.Error("reset: some old files could not be deleted", problem);
+            return removing;
+        }
+
+        log.Info("reset: the game folder was deleted");
+        return null;
+    }
+
+    private void AllowDeletion(string folder)
+    {
         try
         {
-            foreach (var file in new DirectoryInfo(removing).EnumerateFiles("*", OwnFiles).Where(file => file.IsReadOnly))
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", OwnFiles).Where(file => file.IsReadOnly))
             {
                 file.IsReadOnly = false;
             }
-
-            Directory.Delete(removing, recursive: true);
-            log.Info("reset: the game folder was deleted");
-            return null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            log.Error("reset: some old files could not be deleted", exception);
-            return removing;
+            log.Error("reset: some write-protected files could not be unlocked", exception);
         }
     }
 

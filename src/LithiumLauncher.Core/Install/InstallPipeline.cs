@@ -41,10 +41,6 @@ public sealed class InstallPipeline(
     AppPaths paths,
     ILauncherLog log)
 {
-    private const int CleanupAttempts = 8;
-
-    private static readonly TimeSpan CleanupDelay = TimeSpan.FromMilliseconds(250);
-
     private readonly InstallDetector _detector = new(manifest.Game);
     private readonly GameFileVerifier _gameFiles = new(manifest.Game);
 
@@ -103,23 +99,9 @@ public sealed class InstallPipeline(
 
     public async Task CleanToolSessionsAsync()
     {
-        for (var attempt = 1; Directory.Exists(paths.ToolSessions); attempt++)
+        if (await FolderCleanup.TryDeleteAsync(paths.ToolSessions).ConfigureAwait(false) is not null)
         {
-            try
-            {
-                Directory.Delete(paths.ToolSessions, recursive: true);
-                return;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                if (attempt == CleanupAttempts)
-                {
-                    log.Warn("Old temporary tool files could not be removed yet. The launcher tries again at the next start.");
-                    return;
-                }
-            }
-
-            await Task.Delay(CleanupDelay).ConfigureAwait(false);
+            log.Warn("Old temporary tool files could not be removed yet. The launcher tries again at the next start.");
         }
     }
 
