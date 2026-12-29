@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.Versioning;
 using System.Text;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Diagnostics;
@@ -118,7 +119,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    job!.Attach(process);
+                    Attach(job!, process);
                 }
 
                 await Task.WhenAll(
@@ -151,6 +152,19 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             _abort.Dispose();
         }
 
+        [SupportedOSPlatform("windows")]
+        private void Attach(ProcessLifetimeJob job, Process process)
+        {
+            try
+            {
+                job.Attach(process);
+            }
+            catch (Win32Exception exception)
+            {
+                log.Warn($"steam: the download tool closed too early to be watched (code {exception.NativeErrorCode})");
+            }
+        }
+
         private Task Pump(TextReader reader, TextWriter input, CancellationToken cancellationToken) =>
             DepotDownloaderOutput.PumpAsync(
                 reader,
@@ -178,8 +192,8 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 SetMobileWaiting(false);
             }
 
-            Note(SteamProblem.FromLine(line));
             var fraction = DepotDownloaderOutput.MatchProgress(line);
+            Note(fraction is null ? SteamProblem.FromLine(line) : null);
             var safe = Sanitize(line);
             progress?.Report(new DepotDownloadUpdate(fraction, safe));
             if (fraction is null)
@@ -218,6 +232,10 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 {
                     await AnswerCodeAsync(prompt, emailHint, input, cancellationToken).ConfigureAwait(false);
                 }
+            }
+            catch (IOException)
+            {
+                log.Warn("steam: the download tool closed before it read the answer");
             }
             finally
             {

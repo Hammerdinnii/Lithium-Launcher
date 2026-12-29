@@ -26,7 +26,7 @@
   <StackPanel Spacing="20">
     <StackPanel Spacing="4">
       <TextBlock Classes="title" Text="Repair &amp; Details" />
-      <TextBlock Classes="muted" Classes.warn="{Binding Failure, Converter={x:Static ObjectConverters.IsNotNull}}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
+      <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
     </StackPanel>
 
     <views:TechnicalDetailsView Text="{Binding TechnicalDetails}" IsVisible="{Binding TechnicalDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />

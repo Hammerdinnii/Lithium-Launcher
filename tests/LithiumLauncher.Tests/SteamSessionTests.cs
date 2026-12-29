@@ -119,6 +119,24 @@ public sealed class SteamSessionTests : IDisposable
         AssertNoTraces(username);
     }
 
+    [Theory]
+    [InlineData("vanishes")]
+    [InlineData("instant")]
+    public async Task ToolThatCannotRunOnThisPcIsExplained(string username)
+    {
+        var result = await RunAsync(new StubSteam(username, Password)).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(SteamProblemKind.MissingVisualCpp, result.Problem?.Kind);
+    }
+
+    [Fact]
+    public async Task FileNamesInProgressLinesAreNotProblems()
+    {
+        var result = await RunAsync(new StubSteam("oddnames", Password));
+
+        Assert.True(result.Succeeded, result.Problem?.Message);
+    }
+
     [Fact]
     public async Task ConnectionProblemsTheToolRecoversFromAreNotFailures()
     {

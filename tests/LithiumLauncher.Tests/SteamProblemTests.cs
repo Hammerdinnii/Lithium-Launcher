@@ -14,6 +14,10 @@ public sealed class SteamProblemTests
     [InlineData("Failed to authenticate with Steam: Failed to poll status with result Expired.", SteamProblemKind.SignInExpired)]
     [InlineData("Failed to authenticate with Steam: Authentication failed with result RateLimitExceeded.", SteamProblemKind.RateLimited)]
     [InlineData("Failed to authenticate with Steam: Authentication failed with result AccountLoginDeniedThrottle.", SteamProblemKind.RateLimited)]
+    [InlineData("Failed to authenticate with Steam: Failed to poll status with result FileNotFound.", SteamProblemKind.SignInExpired)]
+    [InlineData("Failed to authenticate with Steam: Failed to poll status with result AccessDenied.", SteamProblemKind.NotApproved)]
+    [InlineData("Unable to login to Steam3: AccountDisabled", SteamProblemKind.AccountRestricted)]
+    [InlineData("Unable to login to Steam3: TryAnotherCM", SteamProblemKind.SteamUnavailable)]
     [InlineData("App 471710 (Rec Room) is not available from this account.", SteamProblemKind.NotOwned)]
     [InlineData("Depot 471711 is not available from this account.", SteamProblemKind.NotOwned)]
     [InlineData("No valid depot key for 471711, unable to download.", SteamProblemKind.NotOwned)]
@@ -23,6 +27,10 @@ public sealed class SteamProblemTests
     [InlineData("Could not connect to Steam after 10 tries", SteamProblemKind.NoConnection)]
     [InlineData("Download failed to due to an unhandled exception: Failed to retrieve any download servers.", SteamProblemKind.NoConnection)]
     [InlineData("Download failed to due to an unhandled exception: No such host is known.", SteamProblemKind.NoConnection)]
+    [InlineData("Download failed to due to an unhandled exception: The SSL connection could not be established, see inner exception.", SteamProblemKind.NoConnection)]
+    [InlineData("No connection could be made because the target machine actively refused it. (media.steampowered.com:443)", SteamProblemKind.NoConnection)]
+    [InlineData("An existing connection was forcibly closed by the remote host.", SteamProblemKind.ConnectionLost)]
+    [InlineData("Encountered 403 for depot manifest 471711 6426603215211043630. Aborting.", null)]
     [InlineData("Unable to login to Steam3: ServiceUnavailable", SteamProblemKind.SteamUnavailable)]
     [InlineData("Unable to get license list: Timeout ", SteamProblemKind.SteamUnavailable)]
     [InlineData("Lost connection to Steam. Reconnecting", SteamProblemKind.ConnectionLost)]
@@ -43,7 +51,7 @@ public sealed class SteamProblemTests
     [InlineData("Operation did not complete successfully because the file contains a virus or potentially unwanted software.", SteamProblemKind.ToolBlocked)]
     [InlineData("Unable to login to Steam3: LoggedInElsewhere", SteamProblemKind.SignInFailed)]
     [InlineData("Error: InitializeSteam failed", SteamProblemKind.SignInFailed)]
-    public void ToolOutputIsTranslated(string line, SteamProblemKind expected) => Assert.Equal(expected, SteamProblem.FromLine(line)?.Kind);
+    public void ToolOutputIsTranslated(string line, SteamProblemKind? expected) => Assert.Equal(expected, SteamProblem.FromLine(line)?.Kind);
 
     [Theory]
     [InlineData("Disconnected from Steam")]

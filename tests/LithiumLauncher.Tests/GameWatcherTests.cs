@@ -225,6 +225,7 @@ public sealed class GameWatcherTests : IDisposable
 
     [Theory]
     [InlineData(0xC0000135)]
+    [InlineData(0xC0000139)]
     [InlineData(0xC000007B)]
     public async Task MissingWindowsComponentIsNamed(uint code)
     {

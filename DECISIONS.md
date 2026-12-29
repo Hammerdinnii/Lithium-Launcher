@@ -122,15 +122,21 @@ Steam's store page lists 6 GB for Rec Room. The launcher asks for 10 GB free, wh
 
 If Windows does not say how much space is free, the launcher does not block the install.
 
+The Steam tool unpacks to about 79 MB. Right after it stops, Windows or an antivirus often still holds its files, so one attempt to delete them failed on a real PC. The launcher now tries for two seconds, and again at the next start.
+
 ## 23. Explaining Steam problems
 
 The messages come from reading the source of DepotDownloader 3.4.0, the pinned version. Every known failure has one sentence for the cause and one for what to do. The most specific reason wins, so "wrong password" is never replaced by the general "sign-in failed" line that follows it.
+
+File names in the tool's progress lines are never read as errors. A tool that stops before it even asks for the password is explained by its exit code. Cancelling is the player's own choice, so it is shown as a plain sentence and not as a problem.
 
 Lost connections count only when the tool gives up, because it often recovers by itself. The original lines stay available under "Show technical details", after the same removal of private details as the log.
 
 ## 24. Files removed by antivirus tools
 
 After an install, the launcher writes `.lithium-launcher.json` into the game folder. It lists the libraries that were put there. When one is gone later, the launcher says so and offers **Repair Missing Files**.
+
+**Repair & Details** checks the files again every time it is opened.
 
 The launcher cannot know who removed a file, so it says "antivirus tools sometimes remove files like this one" and nothing stronger. It does not suggest turning antivirus off or excluding the whole folder.
 

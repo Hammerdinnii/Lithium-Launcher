@@ -303,7 +303,7 @@ public sealed partial class PlayViewModel : ObservableObject
         };
         var failure = Stage is PlayStage.Install or PlayStage.Checking ? _setup.Failure : null;
         var problem = _launchError ?? failure ?? (Stage == PlayStage.Install ? _report?.Quarantine?.Summary : null);
-        HasProblem = problem is not null;
+        HasProblem = problem is not null && (problem != failure || _setup.HasProblem);
         TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;
         Hint = problem ?? DescribeStage();
         PrimaryCommand.NotifyCanExecuteChanged();

@@ -28,6 +28,7 @@ public sealed class AppFlowTests(HeadlessApp app)
         prompt.SubmitCredentialsCommand.Execute(null);
         await running;
 
+        Assert.True(harness.Main.Play.HasProblem);
         Assert.Equal(SteamProblem.For(SteamProblemKind.WrongPassword).Message, harness.Main.Play.Hint);
         Assert.Contains("Show technical details", harness.VisibleText, StringComparison.Ordinal);
         Assert.DoesNotContain("InvalidPassword", harness.VisibleText, StringComparison.Ordinal);
@@ -156,6 +157,19 @@ public sealed class AppFlowTests(HeadlessApp app)
             Assert.DoesNotContain("play.lithium.test", text, StringComparison.Ordinal);
             Assert.DoesNotContain(TestComponents.PhotonVoice, text, StringComparison.Ordinal);
         }
+    });
+
+    [Fact]
+    public Task RepairPageChecksTheFilesAgainWhenItOpens() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        Assert.False(harness.Main.Setup.HasMissingFiles);
+        File.Delete(Path.Combine(harness.Workspace.GameDirectory, "winhttp.dll"));
+
+        harness.Open(harness.Main.Setup);
+
+        await AppHarness.WaitForAsync(() => harness.Main.Setup.HasMissingFiles);
     });
 
     [Theory]

@@ -21,7 +21,17 @@ if (Argument("-app") != "471710"
 }
 
 var username = Argument("-username");
+if (username == "instant")
+{
+    return unchecked((int)0xC0000135);
+}
+
 Console.Write($"Enter account password for \"{username}\": ");
+if (username == "vanishes")
+{
+    return unchecked((int)0xC0000135);
+}
+
 var password = Console.ReadLine();
 Console.WriteLine();
 Console.Write("Connecting to Steam3...");
@@ -102,6 +112,11 @@ if (username == "notowned")
 
 var directory = Argument("-dir");
 Console.WriteLine(" 25.00% " + Path.Combine(directory, "GameAssembly.dll"));
+if (username == "oddnames")
+{
+    Console.WriteLine(" 26.00% " + Path.Combine(directory, "Depot 471711 is not available from this account.txt"));
+}
+
 if (username == "hang")
 {
     SyntheticGame.WriteDepotConfig(directory, ulong.MaxValue);

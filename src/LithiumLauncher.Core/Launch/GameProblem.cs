@@ -63,7 +63,7 @@ public sealed record GameProblem(GameProblemKind Kind, string Title, string Mess
             return finding;
         }
 
-        if (evidence.ExitCode is { } code && unchecked((uint)code) is 0xC0000135 or 0xC000007B)
+        if (evidence.ExitCode is { } code && unchecked((uint)code) is 0xC0000135 or 0xC0000139 or 0xC000007B)
         {
             return GameProblemKind.WindowsComponentMissing;
         }

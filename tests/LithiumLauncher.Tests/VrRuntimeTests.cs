@@ -93,6 +93,15 @@ public sealed class VrRuntimeTests : IDisposable
         Assert.Equal([VrRuntime.MetaQuestLink], Detector.Find());
     }
 
+    [Fact]
+    public void MetaSoftwareIsFoundThroughItsEnvironmentVariable()
+    {
+        _workspace.Write("moved/Support/oculus-runtime/OVRServer_x64.exe", "x");
+        var folders = new VrFolders("", "", "", Path.Combine(_workspace.Root, "moved"));
+
+        Assert.Equal([VrRuntime.MetaQuestLink], new VrRuntimeDetector(_registry, folders).Find());
+    }
+
     public void Dispose() => _workspace.Dispose();
 
     private VrRuntimeDetector Detector => new(_registry, new VrFolders(

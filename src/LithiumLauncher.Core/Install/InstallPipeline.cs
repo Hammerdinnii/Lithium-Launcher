@@ -28,7 +28,7 @@ public sealed record InstallProgress(
     InstallActivity Activity = InstallActivity.Preparing,
     double Overall = 0);
 
-public sealed record InstallResult(bool Succeeded, SetupStep? FailedStep, string Message);
+public sealed record InstallResult(bool Succeeded, SetupStep? FailedStep, string Message, bool WasCancelled = false);
 
 public sealed class InstallPipeline(
     ComponentManifest manifest,
@@ -41,6 +41,10 @@ public sealed class InstallPipeline(
     AppPaths paths,
     ILauncherLog log)
 {
+    private const int CleanupAttempts = 8;
+
+    private static readonly TimeSpan CleanupDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly InstallDetector _detector = new(manifest.Game);
     private readonly GameFileVerifier _gameFiles = new(manifest.Game);
 
@@ -74,7 +78,11 @@ public sealed class InstallPipeline(
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                return Fail(context, "Setup was cancelled.");
+                return Cancelled(context, "Setup was cancelled.");
+            }
+            catch (CancelledException exception)
+            {
+                return Cancelled(context, exception.Message);
             }
             catch (LauncherException exception)
             {
@@ -93,19 +101,33 @@ public sealed class InstallPipeline(
         return new InstallResult(true, null, "Everything is verified. You can play.");
     }
 
-    public void CleanToolSessions()
+    public async Task CleanToolSessionsAsync()
     {
-        try
+        for (var attempt = 1; Directory.Exists(paths.ToolSessions); attempt++)
         {
-            if (Directory.Exists(paths.ToolSessions))
+            try
             {
                 Directory.Delete(paths.ToolSessions, recursive: true);
+                return;
             }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == CleanupAttempts)
+                {
+                    log.Warn("Old temporary tool files could not be removed yet. The launcher tries again at the next start.");
+                    return;
+                }
+            }
+
+            await Task.Delay(CleanupDelay).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            log.Warn("Old temporary tool files could not be removed yet.");
-        }
+    }
+
+    private InstallResult Cancelled(Context context, string message)
+    {
+        log.Info($"setup {context.Step}: {message}");
+        context.Fail(message);
+        return new InstallResult(false, context.Step, message, WasCancelled: true);
     }
 
     private InstallResult Fail(Context context, string message, Exception? cause = null)
@@ -196,7 +218,7 @@ public sealed class InstallPipeline(
             context.Enter(InstallActivity.SigningIn, 0.02, 0.02);
             context.Report("Waiting for Steam sign-in…");
             using var credentials = await context.Steam.RequestCredentialsAsync(reason, context.CancellationToken).ConfigureAwait(false)
-                ?? throw new LauncherException("Steam sign-in was cancelled.");
+                ?? throw new CancelledException("Steam sign-in was cancelled.");
 
             InstallReceipt.ClaimNewFolder(context.Config.InstallDirectory);
             context.Enter(InstallActivity.DownloadingGame, 0.03, 0.8);
@@ -216,12 +238,14 @@ public sealed class InstallPipeline(
                 context.CancellationToken).ConfigureAwait(false);
             if (result.Problem is { } problem)
             {
-                throw new LauncherException(DescribeDownloadProblem(context, problem));
+                throw problem.Kind == SteamProblemKind.Cancelled
+                    ? new CancelledException(problem.Message)
+                    : new LauncherException(DescribeDownloadProblem(context, problem));
             }
         }
         finally
         {
-            CleanToolSessions();
+            await CleanToolSessionsAsync().ConfigureAwait(false);
         }
     }
 
@@ -345,6 +369,8 @@ public sealed class InstallPipeline(
             throw new LauncherException($"{component.DisplayName} did not pass verification after it was installed. Your antivirus may have changed or removed a file. Open Windows Security, then Protection history, allow the file, and try again.");
         }
     }
+
+    private sealed class CancelledException(string message) : LauncherException(message);
 
     private sealed class InlineProgress<T>(Action<T> handler) : IProgress<T>
     {

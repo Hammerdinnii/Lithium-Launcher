@@ -98,7 +98,7 @@ public sealed class AppTests(HeadlessApp app)
     });
 
     [Fact]
-    public Task FailedInstallIsExplainedOnThePlayPage() => app.RunAsync(async () =>
+    public Task CancelledInstallIsNotShownAsAProblem() => app.RunAsync(async () =>
     {
         using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
         await harness.StartAsync();
@@ -110,11 +110,12 @@ public sealed class AppTests(HeadlessApp app)
         await running;
 
         Assert.Equal(PlayStage.Install, harness.Main.Play.Stage);
-        Assert.True(harness.Main.Play.HasProblem);
         Assert.Contains("cancelled", harness.Main.Play.Hint, StringComparison.Ordinal);
+        Assert.False(harness.Main.Play.HasProblem);
+        Assert.False(harness.Main.Play.HasTechnicalDetails);
         AssertPlayPageShows(harness, "Install LithiumRR");
         Assert.True(harness.Main.Play.PrimaryCommand.CanExecute(null));
-        harness.Capture("play-problem");
+        harness.Capture("play-cancelled");
 
         harness.Main.Play.OpenDetailsCommand.Execute(null);
         Assert.Same(harness.Main.Setup, harness.Main.SelectedPage.Content);
