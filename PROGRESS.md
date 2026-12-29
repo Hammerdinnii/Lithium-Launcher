@@ -10,6 +10,7 @@
 | 6. Crash watcher and support bundle audit | Done |
 | 7. VR hint, announcements, shortcut, and clean reinstall | Done |
 | 8. .NET 10 and preparation for going public | Done |
+| 9. Checks and fixes on a real Windows PC | Done |
 
 ## Milestone 1
 
@@ -93,9 +94,23 @@ On 28 December 2026, on Windows 11, against the live server:
 - Support bundles also remove secrets inside web-encoded and nested JSON text.
 - 527 tests.
 
+## Milestone 9
+
+Everything from Milestones 5 to 8 was checked again on the Windows 11 PC that has the real game files and logs.
+
+- The crash watcher also follows Unity's `Player.log`. The real logs showed that connection and VR errors appear only there.
+- This build needs SteamVR for every headset, and the VR hint now says so.
+- Support bundles made from the real logs contained the player's Rec Room name and a damaged `summary.json`. Both are fixed.
+- Cancelling an install is no longer shown as a problem.
+- The leftover Steam tool of about 75 MB is removed at the next start, even when an antivirus tool holds it for a moment.
+- The notice about the Steam mobile app can no longer stay on screen after the sign-in.
+- The published `.exe` opened in two seconds, closed cleanly, and left the game folder and the settings unchanged.
+- The delete guard refused every folder outside the managed one, such as the Windows folder, the user folder, and an older game copy. Nothing was deleted for this check.
+- 581 tests.
+
 ## Not tested yet
 
 - A complete Steam download inside the launcher.
 - VR with a headset.
-- The Windows `.exe` built from Milestones 5 to 7, on a real Windows PC.
+- The crash banner after a real crash of the game. It was tested with real log lines and with small Windows programs that end with the same error codes.
 - GitHub Actions. The jobs cannot start while the account's budget for private repositories is used up. The scripts in the release workflow were run one by one instead.

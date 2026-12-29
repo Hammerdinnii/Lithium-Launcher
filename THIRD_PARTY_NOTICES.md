@@ -26,6 +26,8 @@ DepotDownloader runs as a separate program. The launcher does not link to it.
 | HarfBuzz | MIT (Old MIT) | https://github.com/harfbuzz/harfbuzz |
 | ANGLE | BSD-3-Clause | https://chromium.googlesource.com/angle/angle |
 | .NET Community Toolkit | MIT | https://github.com/CommunityToolkit/dotnet |
+| MicroCom | MIT | https://github.com/kekekeks/MicroCom |
+| Tmds.DBus | MIT | https://github.com/tmds/Tmds.DBus |
 | Inter typeface | SIL Open Font License 1.1 | https://github.com/rsms/inter |
 
 ## Reference

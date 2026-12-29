@@ -64,7 +64,7 @@ The launcher uses Avalonia 11.3.24. Avalonia 12 needs a newer compiler than the 
 
 ## 12. A plain single-file build
 
-The release is self-contained, uncompressed, and untrimmed, which makes it about 95 MB. Compression and trimming would shrink it, but packed executables are more likely to be flagged by antivirus tools, and trimming can break the UI in ways tests do not catch. The `.exe` is not code signed, so Windows SmartScreen may warn on first run. The README explains how to check the file instead.
+The release is self-contained, uncompressed, and untrimmed, which makes it about 101 MB. Compression and trimming would shrink it, but packed executables are more likely to be flagged by antivirus tools, and trimming can break the UI in ways tests do not catch. The `.exe` is not code signed, so Windows SmartScreen may warn on first run. The README explains how to check the file instead.
 
 ## 13. Look and feel
 
@@ -198,12 +198,12 @@ A clean reinstall deletes a folder only when all of this is true:
 
 A game folder that existed before is therefore never deleted, even when the launcher installed files into it.
 
-The folder is renamed first and then deleted. If the game or another program still has a file open, the rename fails and nothing is lost. Links inside the folder are removed without following them.
+The folder is renamed first and then deleted. If the game or another program still has a file open, the rename fails and nothing is lost. Links inside the folder are removed without following them. Antivirus tools can hold a new file open for a moment. Deleting the game folder and the temporary Steam tool folder is therefore tried 8 times over two seconds before the launcher gives up.
 
 ## 30. .NET 10
 
 Microsoft stopped fixing .NET 8 on 10 November 2026. The launcher carries its own copy of .NET, so players would have received a version without security fixes. .NET 10 has long-term support until November 2028.
 
-The change is one line in `Directory.Build.props`, one in `global.json`, and one in each workflow. All tests passed on both versions, and both published files opened their window under Wine. The `.exe` grew from 95 to 101 MB. Players do not need to install anything. Building it needs the .NET 10 SDK.
+The change is one line in `Directory.Build.props`, one in `global.json`, and one in each workflow. All tests passed on both versions, and both published files opened their window under Wine. The .NET 10 file was then tested on a real Windows 11 PC, where it opened in two seconds. The `.exe` grew from 95 to 101 MB. Players do not need to install anything. Building it needs the .NET 10 SDK.
 
 To go back, revert the commit "Move to .NET 10".
