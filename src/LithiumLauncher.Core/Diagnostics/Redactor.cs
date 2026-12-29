@@ -48,12 +48,14 @@ public sealed class Redactor
         "pass(?:word|wd|phrase)|pwd|secret|token|ticket|credential|api[ _-]?key|auth[ _-]?(?:key|code|data|session|value)"
         + "|(?:app|application)[ _-]?id[ _-]?(?:realtime|voice|chat|rt)?|(?:realtime|voice|chat)[ _-]?app[ _-]?id"
         + "|session[ _-]?(?:id|key)|device[ _-]?id|duid|hwid|platform[ _-]?(?:auth|(?:user[ _-]?)?id)|steam[ _-]?(?:id|user|account)"
-        + "|user[ _-]?name|account[ _-]?name|login|e-?mail|two[ _-]?factor|guard[ _-]?(?:code|data)|signature|nonce|cookie";
+        + "|(?:user|account|player|display|nick|room)[ _-]?name|login|e-?mail|two[ _-]?factor|guard[ _-]?(?:code|data)|signature|nonce|cookie";
 
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
 
     private static readonly Rule[] GeneralRules =
     [
+        new("game settings", @"(\[DUID-PROBE\] (?:get|set|del) [^=]{1,200} = )(?!""""$|""<deleted>""$|\[REDACTED\]$).+$", "$1[REDACTED]", needs: ["[DUID-PROBE]"]),
+        new("names", @"(@|%40)[a-z0-9_.-]{2,}(?='s\b|%27s\b)", "$1[PLAYER]", needs: ["'s", "%27s"]),
         new("tokens", @"eyJ[A-Za-z0-9_-]{4,}(?:\.[A-Za-z0-9_-]+){1,4}\.?", "[TOKEN]"),
         new("headers", @"\b((?:proxy-)?authorization|(?:set-)?cookie|x-[a-z0-9-]*(?:token|key|auth|ticket|signature)[a-z0-9-]*)(\\*[""']?\s*[:=]).*$", "$1$2 [REDACTED]"),
         new("headers", @"\b(bearer|basic|negotiate)\s+[A-Za-z0-9._~+/=-]{6,}", "$1 [REDACTED]"),
@@ -221,7 +223,7 @@ public sealed class Redactor
     private sealed class Rule(string category, string pattern, string replacement, bool keepPlaceholders = false, string[]? needs = null)
     {
         private const string Placeholder =
-            @"(?<placeholder>\[(?:HOME|USER|PC|SERVER|STEAM-NAME|STEAM-ID|PHOTON-KEY|TOKEN|REDACTED|TICKET|ID|EMAIL|ORG|IP|LINE-WITHHELD)\])";
+            @"(?<placeholder>\[(?:HOME|USER|PC|SERVER|STEAM-NAME|STEAM-ID|PHOTON-KEY|PLAYER|TOKEN|REDACTED|TICKET|ID|EMAIL|ORG|IP|LINE-WITHHELD)\])";
 
         private readonly Regex _expression = new(keepPlaceholders ? $"(?-i:{Placeholder})|{pattern}" : pattern, Options, Timeout);
 

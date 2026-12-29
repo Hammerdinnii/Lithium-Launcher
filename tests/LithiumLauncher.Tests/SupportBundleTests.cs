@@ -98,7 +98,13 @@ public sealed class SupportBundleTests : IDisposable
         { "resolved api.community.quill-server.test", "quill-server" },
         { "[QUILL-DESKTOP] joined", Machine },
         { $"{{\"Server\":\"https://community.quill-server.test\",\"Config\":{{\"readyForPlay\":true,\"photon\":{{\"realtimeAppId\":\"{TestComponents.PhotonRealtime}\"}}}}}}", TestComponents.PhotonRealtime },
-        { "proxy http://proxyuser:proxypass@proxy.test", "proxypass" }
+        { "proxy http://proxyuser:proxypass@proxy.test", "proxypass" },
+        { "[Info   :RecNet Plugin] [DUID-PROBE] SET RL_LastLoadedRoomName = \"@QuillFan's Dorm\"", "QuillFan" },
+        { "[Info   :RecNet Plugin] [DUID-PROBE] get RECENT_PLAYERS_PREF_2_play.test = \"[{\"id\":77,\"nick\":\"ZebraFriend\"}]\"", "ZebraFriend" },
+        { "[Info   :RecNet Plugin] [DUID-PROBE] get LoginLockTokenV2 = \"{\"Platform\":0,\"PlatformId\":\"9988776655\",\"LockToken\":\"zebra-lock\"}\"", "Platform\"" },
+        { "Joined @QuillFan's Dorm", "QuillFan" },
+        { "GET /rooms?name=%40QuillFan%27s%20Dorm", "QuillFan" },
+        { "{\"displayName\":\"Quill Fan\",\"level\":3}", "Quill Fan" }
     };
 
     [Theory]
@@ -121,6 +127,8 @@ public sealed class SupportBundleTests : IDisposable
     [InlineData("2026-12-28 10:11:12.345Z INFO setup GameFiles: Checking")]
     [InlineData("Expected 41c9e9f0df54b3ad02e67a11726756e5c73283bd7c2e1b04acfa5ae4c2ed3767")]
     [InlineData("Listening on 127.0.0.1")]
+    [InlineData("[Info   :RecNet Plugin] [DUID-PROBE] DEL WAS_PLAYER_SPAWNED = \"<deleted>\"")]
+    [InlineData("[Info   :RecNet Plugin] [DUID-PROBE] get pending_room_stats = \"\"")]
     [InlineData("GET /rooms?filter=%23community%20rooms%3A%22new%22&page=2")]
     [InlineData("System.NullReferenceException: Object reference not set to an instance of an object")]
     [InlineData("   at LithiumLauncher.Core.Install.InstallPipeline.RunAsync()")]
@@ -223,6 +231,22 @@ public sealed class SupportBundleTests : IDisposable
         Assert.Equal(4, session.GetProperty("Seconds").GetInt32());
         Assert.Equal("Crashed", session.GetProperty("Problem").GetString());
         Assert.Equal("Closed for [USER]", session.GetProperty("Message").GetString());
+    }
+
+    [Fact]
+    public async Task SummaryStaysReadableWhateverWasRemoved()
+    {
+        _workspace.Write("app/logs/launcher-20261228.log", string.Join('\n', SensitiveLines.Select(row => (string)row[0])));
+
+        var bundle = await ExportAsync();
+
+        using var archive = ZipFile.OpenRead(bundle.FilePath);
+        using var summary = JsonDocument.Parse(Read(archive, "summary.json"));
+        Assert.Equal(
+            bundle.Redactions,
+            summary.RootElement.GetProperty("Removed").EnumerateArray().ToDictionary(
+                item => item.GetProperty("What").GetString()!,
+                item => item.GetProperty("Count").GetInt32()));
     }
 
     [Fact]

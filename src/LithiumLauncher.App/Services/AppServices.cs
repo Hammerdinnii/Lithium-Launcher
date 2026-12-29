@@ -196,7 +196,7 @@ public sealed class AppServices
                 ServerState.NotConfigured => null,
                 _ => true
             },
-            IsVrRuntimeInstalled = VrRuntimes.IsInstalled
+            IsSteamVrInstalled = VrRuntimes.IsSteamVrInstalled
         };
         return LastSession = await Watcher.WatchAsync(session, checks, problems, cancellationToken);
     }

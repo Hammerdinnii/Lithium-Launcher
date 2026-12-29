@@ -36,7 +36,7 @@ public sealed class GameLauncher(ComponentManifest manifest, SetupInspector insp
 
         var start = BuildStartInfo(config, report.Install.ExecutablePath!);
         log.Info($"launch: starting in {config.LaunchMode} mode");
-        var logs = GameLogs.Begin(config.InstallDirectory);
+        var logs = GameLogs.Begin(config.InstallDirectory, UnityLog.FindPath(start.FileName, UnityLog.DefaultRoot));
         try
         {
             return new GameSession(_starter.Start(start), config.InstallDirectory, config.LaunchMode, logs);

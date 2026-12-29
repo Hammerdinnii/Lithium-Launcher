@@ -13,7 +13,7 @@ public sealed class VrRuntimeTests : IDisposable
     public void NothingIsFoundOnAPlainPc()
     {
         Assert.Empty(Detector.Find());
-        Assert.False(Detector.IsInstalled());
+        Assert.Equal(VrReadiness.NothingFound, Detector.Check());
     }
 
     [Fact]
@@ -21,7 +21,8 @@ public sealed class VrRuntimeTests : IDisposable
     {
         _registry.IsAvailable = false;
 
-        Assert.Null(Detector.IsInstalled());
+        Assert.Equal(VrReadiness.Unknown, Detector.Check());
+        Assert.Null(Detector.IsSteamVrInstalled());
     }
 
     [Theory]
@@ -32,7 +33,8 @@ public sealed class VrRuntimeTests : IDisposable
         _registry.Set(key, "ActiveRuntime", _workspace.Write("runtime/openxr.json", "{}"));
 
         Assert.Equal([VrRuntime.OpenXr], Detector.Find());
-        Assert.True(Detector.IsInstalled());
+        Assert.Equal(VrReadiness.SteamVrMissing, Detector.Check());
+        Assert.False(Detector.IsSteamVrInstalled());
     }
 
     [Fact]
@@ -40,7 +42,7 @@ public sealed class VrRuntimeTests : IDisposable
     {
         _registry.Set(@"HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\OpenXR\1", "ActiveRuntime", Path.Combine(_workspace.Root, "removed.json"));
 
-        Assert.False(Detector.IsInstalled());
+        Assert.Equal(VrReadiness.NothingFound, Detector.Check());
     }
 
     [Fact]
@@ -50,6 +52,17 @@ public sealed class VrRuntimeTests : IDisposable
         _workspace.Write("local/openvr/openvrpaths.vrpath", JsonSerializer.Serialize(new { runtime = new[] { Path.Combine(_workspace.Root, "vr") } }));
 
         Assert.Equal([VrRuntime.SteamVr], Detector.Find());
+        Assert.Equal(VrReadiness.Ready, Detector.Check());
+        Assert.True(Detector.IsSteamVrInstalled());
+    }
+
+    [Fact]
+    public void ReplacementForSteamVrCounts()
+    {
+        _workspace.Write("other/bin/vrclient_x64.dll", "x");
+        _workspace.Write("local/openvr/openvrpaths.vrpath", JsonSerializer.Serialize(new { runtime = new[] { Path.Combine(_workspace.Root, "other") } }));
+
+        Assert.Equal(VrReadiness.Ready, Detector.Check());
     }
 
     [Theory]
@@ -62,7 +75,7 @@ public sealed class VrRuntimeTests : IDisposable
     {
         _workspace.Write("local/openvr/openvrpaths.vrpath", content);
 
-        Assert.False(Detector.IsInstalled());
+        Assert.Equal(VrReadiness.NothingFound, Detector.Check());
     }
 
     [Fact]

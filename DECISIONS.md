@@ -146,6 +146,8 @@ The Play page shows a recovery banner in two cases: the game closed with an erro
 
 A connection error in the log is only reported when the launcher also cannot reach the server. The game retries by itself, so one failed request means little.
 
+The game writes its own connection and VR errors only to Unity's `Player.log`, in the `AppData\LocalLow` folder. A real start without a headset showed this. The launcher reads that file while the game runs, only for these two kinds of lines. The file is full of player names and room details, so it is never copied, and it is not part of support bundles.
+
 The old `LogOutput.log` is renamed to `LogOutput.previous.log` before each start. Without that, an error from yesterday could be blamed for a problem today.
 
 An error code after more than 20 seconds is not reported on its own, because Rec Room can also end with one when a player closes it. The code is still in the launcher log.
@@ -158,6 +160,8 @@ The causes are ordered from most to least certain: missing files, then the log, 
 - The server address, because it is not public during private testing. The saved server answer and the settings file are never part of the bundle.
 - Names and folders also in the forms used inside web addresses and JSON, such as `Marta%20Quill`.
 - Secrets inside web-encoded text and nested JSON, encoded once or twice. A value ends only at the same kind of quote that opened it. When the end is unclear, too much is removed, not too little.
+- Everything that the redirector's `[DUID-PROBE]` lines show. They print the game's saved settings, such as the last room, recent players, and a sign-in lock token. Only the names of the settings stay.
+- Names in rooms like `@Name's Dorm`.
 - The Steam account name and profile name. They come from the two registry values where the Steam app keeps the last used names. They are read only while exporting and are never saved. The launcher does not open Steam's account files.
 
 A Windows account called "User" used to make the check withhold every line that contained that word. The replacement text itself is now skipped, so those lines survive.
@@ -166,7 +170,9 @@ After the removal, the whole bundle is checked again. If a second pass would sti
 
 ## 27. Looking for VR software
 
-When VR is selected, the launcher looks for an active OpenXR runtime, SteamVR, and the Meta Quest Link app. It reads the registry and checks that the program file really exists, because uninstallers leave entries behind. If it finds nothing, it shows a hint with a **Switch to Screen** button. **Play** stays available, because other VR software may exist that the launcher does not know.
+When VR is selected, the launcher looks for an active OpenXR runtime, SteamVR, and the Meta Quest Link app. It reads the registry and checks that the program file really exists, because uninstallers leave entries behind. If something is missing, it shows a hint with a **Switch to Screen** button. **Play** stays available, because other VR software may exist that the launcher does not know.
+
+This build of Rec Room starts VR only through SteamVR. The game folder contains no other VR plugin, and the log of a real start shows that it tries nothing else. That is why the Meta Quest Link app alone is not enough, and the hint says so. A replacement for SteamVR counts when it is registered in the same place.
 
 The check runs again every 30 seconds while VR is selected, so the hint goes away by itself.
 

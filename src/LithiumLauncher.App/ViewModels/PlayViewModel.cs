@@ -8,6 +8,7 @@ using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Launch;
+using LithiumLauncher.Core.Platform;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Trust;
 
@@ -35,7 +36,7 @@ public sealed partial class PlayViewModel : ObservableObject
     private string? _launchError;
     private bool _isLaunching;
     private bool _isRunning;
-    private bool _isVrMissing;
+    private VrReadiness _vr;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusLabel), nameof(StatusMessage), nameof(IsOnline), nameof(IsTroubled), nameof(PlayersText), nameof(PlayersCaption))]
@@ -110,7 +111,9 @@ public sealed partial class PlayViewModel : ObservableObject
 
     public NoticesViewModel Notices { get; }
 
-    public string VrHint => "No VR software was found on this PC. Install SteamVR or the Meta Quest Link app first. You can still start in VR, or play on your screen.";
+    public string VrHint => _vr == VrReadiness.SteamVrMissing
+        ? "SteamVR was not found on this PC. Rec Room needs it for every headset, also for a Meta Quest. Install it from Steam. You can still start in VR, or play on your screen."
+        : "No VR software was found on this PC. Install SteamVR from Steam first. You can still start in VR, or play on your screen.";
 
     public bool HasGameProblem => GameProblem is not null;
 
@@ -292,7 +295,7 @@ public sealed partial class PlayViewModel : ObservableObject
     {
         Stage = FindStage();
         ShowModes = _report?.IsInstalled == true && Stage != PlayStage.Installing;
-        ShowVrHint = ShowModes && IsVrMode && _isVrMissing && Stage != PlayStage.Playing;
+        ShowVrHint = ShowModes && IsVrMode && _vr is VrReadiness.SteamVrMissing or VrReadiness.NothingFound && Stage != PlayStage.Playing;
         PrimaryLabel = Stage switch
         {
             PlayStage.Install when _report?.Quarantine is not null => QuarantineReport.RepairLabel,
@@ -394,7 +397,8 @@ public sealed partial class PlayViewModel : ObservableObject
 
     private async Task CheckVrAsync()
     {
-        _isVrMissing = IsVrMode && await Task.Run(_services.VrRuntimes.IsInstalled) == false;
+        _vr = IsVrMode ? await Task.Run(_services.VrRuntimes.Check) : VrReadiness.Unknown;
+        OnPropertyChanged(nameof(VrHint));
         Refresh();
     }
 

@@ -8,13 +8,20 @@ namespace LithiumLauncher.Tests;
 public sealed class GameWatcherTests : IDisposable
 {
     private const string HealthyLog = """
-        [Message:   BepInEx] BepInEx 6.0.0-be.785 - Rec Room
+        [Message: Preloader] BepInEx 6.0.0-be.785 - RecRoom (12/28/2026 9:00:00 AM)
+        [Message: Preloader] Built from commit 6abdba47eeebe08552282e7a58ef0f4a9ab60b62
         [Info   :   BepInEx] System platform: Windows 11 64-bit
+        [Info   :   BepInEx] Running under Unity 2020.3.33f1
+        [Info   :InteropManager] Generating interop assemblies
+        [Info   : Preloader] 0 patcher plugins loaded
+        [Message:AssemblyPatcher] Executing 0 patch(es)
         [Message:   BepInEx] Chainloader initialized
         [Info   :   BepInEx] 1 plugin to load
         [Info   :   BepInEx] Loading [RecNet Plugin 1.0.0]
-        [Info   :RecNet Plugin] Redirecting requests
         [Message:   BepInEx] Chainloader startup complete
+        [Info   :RecNet Plugin] [DUID-PROBE] get APP_EXIT_STATE = "ReadyForExit"
+        [Warning:RecNet Plugin] [SIG] signature verification disabled — RSA verify forced to true
+        [Info   :RecNet Plugin] [UNITY-TELEMETRY] switches refused after 5 attempts — PerformanceReporting.enabled=True
         """;
 
     private readonly TestWorkspace _workspace = new();
@@ -66,6 +73,82 @@ public sealed class GameWatcherTests : IDisposable
     [InlineData("[Error  :     Unity] Failed to initialize OpenVR")]
     [InlineData("[Error  :     Unity] XR_ERROR_RUNTIME_UNAVAILABLE")]
     public void VrErrorsAreNoticed(string line) => Assert.True(Scan(line).MentionsVrTrouble);
+
+    [Theory]
+    [InlineData("[03:50:45] [180] [7.9421] [Warning] [Unity | Warning] System.Net.Sockets.SocketException (0x80004005): Connection refused")]
+    [InlineData("[03:50:51] [1573] [13.9578] [Error] [Error] Failed to connect to RecNet (error code: notebook)")]
+    public void ConnectionErrorsInTheUnityLogAreCounted(string line) => Assert.Equal(1, ScanUnity(line).ConnectionErrors);
+
+    [Theory]
+    [InlineData("[XR] [OpenVR] [ERROR] VR_Init initError: VRInitError_Init_HmdNotFound")]
+    [InlineData("[04:01:48] [1] [5.0646] [Error] [Unity | Error] <b>[OpenVR]</b> Could not initialize OpenVR. Error code: Init_HmdNotFound")]
+    [InlineData("[04:01:48] [1] [5.0663] [Error] [Error] Unable to start VR Subsystem!")]
+    public void VrErrorsInTheUnityLogAreNoticed(string line) => Assert.True(ScanUnity(line).MentionsVrTrouble);
+
+    [Theory]
+    [InlineData("[Subsystems] 1 'displays' descriptors matched in UnitySubsystems/OculusXRPlugin/UnitySubsystemsManifest.json")]
+    [InlineData("[XR] [OpenVR] Starting Initialize")]
+    [InlineData("[XR] [OpenVR] VR_Init initError: VRInitError_None")]
+    [InlineData("[03:54:06] [47710] [612.0514] [Error] [Unity | Error] RecNet login failed. StatusCode: 400, Error: Login failed. Please try again.")]
+    [InlineData("[04:02:10] [4576] [27.4980] [Log] [Unity] [EAC] Tearing down and releasing runtime")]
+    public void OrdinaryUnityLinesAreIgnored(string line)
+    {
+        var scanner = ScanUnity(line);
+
+        Assert.Null(scanner.Finding);
+        Assert.Equal(0, scanner.ConnectionErrors);
+        Assert.False(scanner.MentionsVrTrouble);
+    }
+
+    [Fact]
+    public async Task HeadsetMissingFromTheUnityLogIsReportedWhileTheGameRuns()
+    {
+        var unity = Path.Combine(_workspace.Root, "Player.log");
+        var watching = WatchAsync(mode: LaunchMode.VR, logs: GameLogs.Begin(_workspace.GameDirectory, unity));
+        WriteLog(HealthyLog);
+        File.WriteAllText(unity, "[XR] [OpenVR] [ERROR] VR_Init initError: VRInitError_Init_HmdNotFound\n");
+        await AppHarness.WaitForAsync(() => _reported.Count > 0);
+
+        var problem = Assert.Single(_reported);
+        Assert.Equal(GameProblemKind.VrNotReady, problem.Kind);
+        Assert.Contains("runs without VR", problem.Message, StringComparison.Ordinal);
+        _game.Exit(0);
+        await watching;
+    }
+
+    [Fact]
+    public async Task UnityLogFromAnEarlierSessionIsNotRead()
+    {
+        var unity = _workspace.Write("Player.log", "Failed to connect to RecNet\n");
+        File.SetLastWriteTimeUtc(unity, DateTime.UtcNow.AddMinutes(-5));
+        var logs = GameLogs.Begin(_workspace.GameDirectory, unity);
+
+        Assert.Empty(logs.ReadNewUnityLines(gameHasClosed: false));
+
+        await Task.Delay(30);
+        File.WriteAllText(unity, "new session\n");
+        Assert.Equal(["new session"], logs.ReadNewUnityLines(gameHasClosed: false));
+    }
+
+    [Theory]
+    [InlineData("Example Studio\nExample Game", true)]
+    [InlineData("Example Studio\r\nExample Game\r\n", true)]
+    [InlineData("Example Studio", false)]
+    [InlineData("..\nExample Game", false)]
+    [InlineData("Example/../../Studio\nExample Game", false)]
+    [InlineData("", false)]
+    public void UnityLogIsFoundThroughTheNamesInTheGameFolder(string names, bool isFound)
+    {
+        _workspace.Write("game/Game_Data/app.info", names);
+
+        var path = UnityLog.FindPath(Path.Combine(_workspace.GameDirectory, "Game.exe"), _workspace.Root);
+
+        Assert.Equal(isFound ? Path.Combine(_workspace.Root, "Example Studio", "Example Game", "Player.log") : null, path);
+    }
+
+    [Fact]
+    public void UnityLogIsOptional() =>
+        Assert.Null(UnityLog.FindPath(Path.Combine(_workspace.GameDirectory, "Game.exe"), _workspace.Root));
 
     [Fact]
     public async Task CrashInTheFirstSecondsIsReported()
@@ -210,14 +293,14 @@ public sealed class GameWatcherTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, GameProblemKind.VrRuntimeMissing, "No VR software was found")]
+    [InlineData(false, GameProblemKind.SteamVrMissing, "SteamVR was not found")]
     [InlineData(true, GameProblemKind.VrNotReady, "Connect your headset")]
     [InlineData(null, GameProblemKind.VrNotReady, "Connect your headset")]
     public async Task VrCrashPointsAtTheVrSoftware(bool? installed, GameProblemKind expected, string text)
     {
         _game.Exit(1);
 
-        var problem = (await WatchAsync(new GameChecks { IsVrRuntimeInstalled = () => installed }, mode: LaunchMode.VR)).Problem;
+        var problem = (await WatchAsync(new GameChecks { IsSteamVrInstalled = () => installed }, mode: LaunchMode.VR)).Problem;
 
         Assert.Equal(expected, problem!.Kind);
         Assert.Contains(text, problem.Message, StringComparison.Ordinal);
@@ -231,7 +314,7 @@ public sealed class GameWatcherTests : IDisposable
     {
         _game.Exit(unchecked((int)code));
 
-        var problem = (await WatchAsync(new GameChecks { IsVrRuntimeInstalled = () => false }, mode: LaunchMode.VR)).Problem;
+        var problem = (await WatchAsync(new GameChecks { IsSteamVrInstalled = () => false }, mode: LaunchMode.VR)).Problem;
 
         Assert.Equal(GameProblemKind.WindowsComponentMissing, problem!.Kind);
         Assert.Contains("Visual C++", problem.Message, StringComparison.Ordinal);
@@ -307,6 +390,13 @@ public sealed class GameWatcherTests : IDisposable
     {
         var scanner = new GameLogScanner();
         scanner.Read(lines);
+        return scanner;
+    }
+
+    private static GameLogScanner ScanUnity(params string[] lines)
+    {
+        var scanner = new GameLogScanner();
+        scanner.ReadUnity(lines);
         return scanner;
     }
 

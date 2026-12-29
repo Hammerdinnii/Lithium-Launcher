@@ -220,6 +220,12 @@ public sealed class AppFlowTests(HeadlessApp app)
         harness.Workspace.Write("programs/Oculus/Support/oculus-runtime/OVRServer_x64.exe", "x");
         await harness.Main.Play.RefreshStatusAsync();
 
+        Assert.True(harness.Main.Play.ShowVrHint);
+        Assert.Contains("SteamVR was not found", harness.VisibleText, StringComparison.Ordinal);
+
+        harness.Workspace.Write("programs-x86/Steam/steamapps/common/SteamVR/bin/win64/vrserver.exe", "x");
+        await harness.Main.Play.RefreshStatusAsync();
+
         Assert.False(harness.Main.Play.ShowVrHint);
         Assert.True(harness.Main.Play.IsVrMode);
     });
