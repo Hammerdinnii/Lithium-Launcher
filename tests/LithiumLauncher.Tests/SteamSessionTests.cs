@@ -126,7 +126,9 @@ public sealed class SteamSessionTests : IDisposable
     {
         var result = await RunAsync(new StubSteam(username, Password)).WaitAsync(TimeSpan.FromSeconds(30));
 
-        Assert.Equal(SteamProblemKind.MissingVisualCpp, result.Problem?.Kind);
+        const uint MissingLibrary = 0xC0000135;
+        var reported = OperatingSystem.IsWindows() ? unchecked((int)MissingLibrary) : (int)(MissingLibrary & 0xFF);
+        Assert.Equal(SteamProblem.FromExitCode(reported), result.Problem);
     }
 
     [Fact]
