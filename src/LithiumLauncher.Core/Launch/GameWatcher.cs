@@ -33,13 +33,15 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
         GameSession session,
         GameChecks checks,
         IProgress<GameProblem>? problems = null,
+        IProgress<TimeSpan>? firstLaunchPrepared = null,
         CancellationToken cancellationToken = default) =>
-        new Watch(session, checks, problems, log, _options, cancellationToken).RunAsync();
+        new Watch(session, checks, problems, firstLaunchPrepared, log, _options, cancellationToken).RunAsync();
 
     private sealed class Watch(
         GameSession session,
         GameChecks checks,
         IProgress<GameProblem>? problems,
+        IProgress<TimeSpan>? firstLaunchPrepared,
         ILauncherLog log,
         GameWatchOptions options,
         CancellationToken cancellationToken)
@@ -49,6 +51,7 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
         private GameProblem? _problem;
         private TimeSpan _nextServerCheck;
         private int _knownConnectionErrors;
+        private bool _isPreparing = session.IsFirstLaunch;
 
         private bool HasFatalLog => _scanner.Finding is not null || session.Logs.HasNewLoaderCrash();
 
@@ -59,6 +62,7 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Scan(gameHasClosed: false);
+                CheckFirstLaunch();
                 if (_problem is null && await FindProblemWhileRunningAsync().ConfigureAwait(false) is { } found)
                 {
                     Report(found);
@@ -83,6 +87,18 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
         {
             _scanner.Read(session.Logs.ReadNewLines(gameHasClosed));
             _scanner.ReadUnity(session.Logs.ReadNewUnityLines(gameHasClosed));
+        }
+
+        private void CheckFirstLaunch()
+        {
+            if (!_isPreparing || FirstLaunch.IsPending(session.InstallDirectory))
+            {
+                return;
+            }
+
+            _isPreparing = false;
+            log.Info($"launch: the first start finished its setup after {(int)_clock.Elapsed.TotalSeconds} s");
+            firstLaunchPrepared?.Report(_clock.Elapsed);
         }
 
         private async Task<GameProblem?> FindProblemWhileRunningAsync()
