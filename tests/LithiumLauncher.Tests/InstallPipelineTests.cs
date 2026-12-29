@@ -77,7 +77,7 @@ public sealed class InstallPipelineTests : IDisposable
         var result = await RunAsync(Config, verifyEverything: true);
 
         Assert.True(result.Succeeded, result.Message);
-        Assert.Contains("1 game files", Assert.Single(_steam.CredentialReasons), StringComparison.Ordinal);
+        Assert.StartsWith("1 game file is missing or damaged. Sign in to Steam to repair it.", Assert.Single(_steam.CredentialReasons), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -158,6 +158,35 @@ public sealed class InstallPipelineTests : IDisposable
         Assert.Equal(1, overall[^1], 6);
         Assert.Contains(_progress, update => update.Activity == InstallActivity.DownloadingGame);
         Assert.True(_progress.Last(update => update.Activity == InstallActivity.Preparing).Overall < 0.05);
+    }
+
+    [Fact]
+    public async Task CheckingAFinishedInstallFillsTheBar()
+    {
+        await RunAsync(Config);
+        _progress.Clear();
+
+        await RunAsync(Config, verifyEverything: true);
+
+        var overall = _progress.Select(update => update.Overall).ToArray();
+        Assert.Equal(overall.Order(), overall);
+        Assert.True(_progress.Last(update => update.Activity == InstallActivity.CheckingGame).Overall > 0.85);
+        Assert.Equal(1, overall[^1], 6);
+    }
+
+    [Fact]
+    public async Task DownloadAfterAFailedCheckStartsTheBarAgain()
+    {
+        await RunAsync(Config);
+        _progress.Clear();
+        File.WriteAllText(Path.Combine(_workspace.GameDirectory, "SyntheticGame_Data", "level0"), "damaged");
+
+        var result = await RunAsync(Config, verifyEverything: true);
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.True(_progress.Last(update => update.Activity == InstallActivity.Preparing).Overall < 0.05);
+        Assert.Contains(_progress, update => update.Activity == InstallActivity.DownloadingGame);
+        Assert.Equal(1, _progress[^1].Overall, 6);
     }
 
     [Fact]

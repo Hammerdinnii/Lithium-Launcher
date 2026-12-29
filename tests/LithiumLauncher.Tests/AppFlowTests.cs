@@ -84,6 +84,57 @@ public sealed class AppFlowTests(HeadlessApp app)
         Assert.False(harness.Main.Play.HasProblem);
     });
 
+    [Theory]
+    [InlineData(null, "cancelled")]
+    [InlineData("wrong-password-1", "password")]
+    public Task UnfinishedRepairIsNeverCalledVerified(string? password, string reason) => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        var (play, setup) = (harness.Main.Play, harness.Main.Setup);
+        var file = Path.Combine(harness.Workspace.GameDirectory, "SyntheticGame_Data", "level0");
+        var original = File.ReadAllBytes(file);
+        File.WriteAllText(file, "damaged");
+
+        var repair = setup.RepairCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => setup.SteamPrompt.IsAskingCredentials);
+        Assert.Contains("1 game file is missing or damaged", setup.SteamPrompt.Reason, StringComparison.Ordinal);
+        if (password is null)
+        {
+            setup.SteamPrompt.Close();
+        }
+        else
+        {
+            setup.SteamPrompt.Username = "player_one";
+            setup.SteamPrompt.Password = password;
+            setup.SteamPrompt.SubmitCredentialsCommand.Execute(null);
+        }
+
+        await repair;
+
+        Assert.Contains(reason, play.Hint, StringComparison.OrdinalIgnoreCase);
+        Assert.True(play.IsReady);
+        harness.Capture("play-unfinished-repair");
+        harness.Open(setup);
+        await setup.InspectAsync();
+        foreach (var text in new[] { setup.Summary, play.Hint })
+        {
+            Assert.Contains("1 game file is missing or damaged", text, StringComparison.Ordinal);
+        }
+
+        Assert.True(setup.HasProblem);
+        Assert.True(play.HasProblem);
+        Assert.True(setup.Steps[0].NeedsAttention);
+        Assert.DoesNotContain("verified. ", harness.VisibleText, StringComparison.OrdinalIgnoreCase);
+        harness.Capture("details-unfinished-repair");
+
+        File.WriteAllBytes(file, original);
+        await setup.StartCommand.ExecuteAsync(null);
+
+        Assert.Equal("Everything is installed and verified.", setup.Summary);
+        Assert.Equal("Files verified. Ready to go.", play.Hint);
+    });
+
     [Fact]
     public Task FastCrashShowsARecoveryBannerThatRepairs() => app.RunAsync(async () =>
     {

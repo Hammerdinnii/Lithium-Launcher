@@ -10,6 +10,7 @@ public sealed partial class SteamPromptViewModel : ObservableObject, ISteamInter
 {
     private TaskCompletionSource<SteamCredentials?>? _credentials;
     private TaskCompletionSource<string?>? _code;
+    private SteamMobileWait? _mobileWait;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOpen))]
@@ -76,7 +77,11 @@ public sealed partial class SteamPromptViewModel : ObservableObject, ISteamInter
         return await completion.Task;
     }
 
-    public void NotifyMobileConfirmation(bool isWaiting) => Dispatcher.UIThread.Post(() => IsWaitingForMobile = isWaiting);
+    public void NotifyMobileConfirmation(SteamMobileWait? wait) => Dispatcher.UIThread.Post(() =>
+    {
+        _mobileWait = wait;
+        IsWaitingForMobile = wait is not null;
+    });
 
     public void Close()
     {
@@ -122,6 +127,22 @@ public sealed partial class SteamPromptViewModel : ObservableObject, ISteamInter
     [RelayCommand]
     private void Dismiss() => Close();
 
+    [RelayCommand]
+    private void TypeCode()
+    {
+        var wait = _mobileWait;
+        Clear();
+        wait?.UseCode();
+    }
+
+    [RelayCommand]
+    private void StopWaiting()
+    {
+        var wait = _mobileWait;
+        Clear();
+        wait?.Cancel();
+    }
+
     private void Clear()
     {
         IsAskingCredentials = false;
@@ -133,5 +154,6 @@ public sealed partial class SteamPromptViewModel : ObservableObject, ISteamInter
         Error = null;
         _credentials = null;
         _code = null;
+        _mobileWait = null;
     }
 }

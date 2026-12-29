@@ -25,6 +25,8 @@ public sealed class SteamSessionTests : IDisposable
         Assert.True(result.Succeeded, result.Problem?.Message);
         Assert.False(result.TokenLeftoversRemain);
         Assert.Contains(_updates, update => update.Fraction == 0.25);
+        Assert.Contains(_updates, update => update.Line?.StartsWith("Pre-allocating ", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(_log.Lines, line => line.Contains("Pre-allocating", StringComparison.Ordinal));
         AssertNoTraces("player_one");
     }
 
@@ -70,6 +72,59 @@ public sealed class SteamSessionTests : IDisposable
 
         Assert.True((await RunAsync(steam)).Succeeded);
 
+        Assert.Equal([true, false], steam.MobileNotices.ToArray());
+    }
+
+    [Fact]
+    public async Task PlayerCanTypeACodeInsteadOfUsingThePhone()
+    {
+        var steam = new StubSteam("mobile_waits", Password, Code) { AnswerMobileWait = wait => wait.UseCode() };
+
+        var result = await RunAsync(steam).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.True(result.Succeeded, result.Problem?.Message);
+        Assert.Equal(SteamGuardMethod.AuthenticatorApp, Assert.Single(steam.Challenges).Method);
+        Assert.Equal([true, false], steam.MobileNotices.ToArray());
+        AssertNoTraces("mobile_waits");
+    }
+
+    [Fact]
+    public async Task WaitingForThePhoneCanBeCancelled()
+    {
+        var steam = new StubSteam("mobile_waits", Password) { AnswerMobileWait = wait => wait.Cancel() };
+
+        var result = await RunAsync(steam).WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Contains("cancelled", result.Problem?.Message, StringComparison.Ordinal);
+        Assert.Empty(steam.Challenges);
+        Assert.Equal([true, false], steam.MobileNotices.ToArray());
+    }
+
+    [Fact]
+    public async Task CancelWorksWhileTheToolIsSilent()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var steam = new StubSteam("mobile_waits", Password) { AnswerMobileWait = _ => cancellation.CancelAfter(500) };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RunAsync(steam, cancellation.Token).WaitAsync(TimeSpan.FromSeconds(15)));
+    }
+
+    [Theory]
+    [InlineData("mobile_waits", true)]
+    [InlineData("mobile_waits", false)]
+    [InlineData("mobile_late", true)]
+    [InlineData("mobile_late", false)]
+    public async Task PhoneWaitCanBeLeftWhileTheToolIsSilent(string username, bool typesCode)
+    {
+        var steam = new StubSteam(username, Password, Code)
+        {
+            AnswerMobileWait = wait => _ = Task.Delay(500).ContinueWith(_ => (typesCode ? wait.UseCode : wait.Cancel)(), TaskScheduler.Default)
+        };
+
+        var result = await RunAsync(steam).WaitAsync(TimeSpan.FromSeconds(15));
+
+        Assert.Equal(typesCode, result.Succeeded);
+        Assert.Equal(typesCode ? 1 : 0, steam.Challenges.Count);
         Assert.Equal([true, false], steam.MobileNotices.ToArray());
     }
 
