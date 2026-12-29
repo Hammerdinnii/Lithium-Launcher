@@ -62,10 +62,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public async Task StartAsync()
     {
         _services.Log.Info($"launcher {BuildInfo.Version} started");
-        await Task.Run(() =>
+        await Task.Run(async () =>
         {
             _services.Downloader.RecoverInterruptedSession();
-            _services.Pipeline.CleanToolSessions();
+            await _services.Pipeline.CleanToolSessionsAsync();
         });
         await Task.WhenAll(Setup.InspectAsync(), Play.StartPollingAsync());
     }
@@ -78,9 +78,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(NavigationItem value)
     {
-        if (value?.Content is TrustViewModel trust)
+        switch (value?.Content)
         {
-            trust.RefreshCommand.Execute(null);
+            case TrustViewModel trust:
+                trust.RefreshCommand.Execute(null);
+                break;
+            case SetupViewModel setup:
+                _ = setup.InspectAsync();
+                break;
         }
     }
 }

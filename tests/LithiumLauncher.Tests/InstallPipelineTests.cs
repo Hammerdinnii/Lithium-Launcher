@@ -252,6 +252,41 @@ public sealed class InstallPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task TemporaryToolsThatAreStillInUseAreRemovedOnceTheyAreFree()
+    {
+        var tool = _workspace.Write("app/tool-sessions/old/DepotDownloader.exe", "x");
+        var inUse = new FileStream(tool, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var cleaning = Pipeline().CleanToolSessionsAsync();
+        await Task.Delay(600);
+        await inUse.DisposeAsync();
+
+        await cleaning;
+
+        Assert.False(Directory.Exists(_workspace.Paths.ToolSessions));
+        Assert.DoesNotContain(_log.Lines, line => line.Contains("temporary tool files", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task CancelledSignInIsNotAnError()
+    {
+        _steam = new StubSteam("guard_app", "correct-horse-battery", [null]);
+
+        var result = await RunAsync(Config);
+
+        Assert.False(result.Succeeded);
+        Assert.True(result.WasCancelled);
+        Assert.Contains("cancelled", result.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(740, "administrator")]
+    [InlineData(225, "antivirus")]
+    [InlineData(4551, "antivirus")]
+    [InlineData(193, "Repair")]
+    public void RefusedGameStartsAreExplained(int windowsError, string expected) =>
+        Assert.Contains(expected, GameLauncher.DescribeStartError(windowsError), StringComparison.Ordinal);
+
+    [Fact]
     public async Task LaunchIsRefusedWhenAComponentWasModified()
     {
         await RunAsync(Config);
@@ -286,20 +321,19 @@ public sealed class InstallPipelineTests : IDisposable
 
     private SetupInspector Inspector() => new(_manifest, Components(), Quarantine());
 
-    private Task<InstallResult> RunAsync(LauncherConfig config, bool verifyEverything = false, IProgress<InstallProgress>? progress = null)
-    {
-        var pipeline = new InstallPipeline(
-            _manifest,
-            Store(),
-            Components(),
-            Inspector(),
-            new DepotDownloaderRunner(_manifest.Game, _workspace.Paths, _log),
-            new InstallPreflight(_manifest.Game, _workspace.Paths, _storage),
-            Quarantine(),
-            _workspace.Paths,
-            _log);
-        return pipeline.RunAsync(config, verifyEverything, _steam, progress ?? new Recorder(_progress));
-    }
+    private InstallPipeline Pipeline() => new(
+        _manifest,
+        Store(),
+        Components(),
+        Inspector(),
+        new DepotDownloaderRunner(_manifest.Game, _workspace.Paths, _log),
+        new InstallPreflight(_manifest.Game, _workspace.Paths, _storage),
+        Quarantine(),
+        _workspace.Paths,
+        _log);
+
+    private Task<InstallResult> RunAsync(LauncherConfig config, bool verifyEverything = false, IProgress<InstallProgress>? progress = null) =>
+        Pipeline().RunAsync(config, verifyEverything, _steam, progress ?? new Recorder(_progress));
 
     private sealed class Recorder(List<InstallProgress> updates, Action<InstallProgress>? onUpdate = null) : IProgress<InstallProgress>
     {

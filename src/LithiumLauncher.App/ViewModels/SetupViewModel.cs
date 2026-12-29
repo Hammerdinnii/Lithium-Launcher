@@ -75,7 +75,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private bool _isReady;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(HasProblem))]
     private string? _failure;
 
     [ObservableProperty]
@@ -121,6 +121,10 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public SetupReport? LastReport { get; private set; }
 
+    public bool WasCancelled { get; private set; }
+
+    public bool HasProblem => Failure is not null && !WasCancelled;
+
     public string Summary => Failure
         ?? (IsReady
             ? "Everything is installed and verified."
@@ -161,6 +165,7 @@ public sealed partial class SetupViewModel : ObservableObject
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _services.Log.Error("setup check failed", exception);
+            WasCancelled = false;
             Failure = "The install folder could not be read. Choose another folder in Settings.";
         }
     }
@@ -272,7 +277,8 @@ public sealed partial class SetupViewModel : ObservableObject
             var token = _running.Token;
             var progress = new Progress<InstallProgress>(Apply);
             var result = await Task.Run(() => _services.Pipeline.RunAsync(config, verifyEverything, SteamPrompt, progress, token));
-            TechnicalDetails = result.Succeeded ? null : _services.RecentLog.ToString();
+            WasCancelled = result.WasCancelled;
+            TechnicalDetails = result.Succeeded || result.WasCancelled ? null : _services.RecentLog.ToString();
             Failure = result.Succeeded ? null : result.Message;
         }
         finally

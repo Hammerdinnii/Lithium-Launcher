@@ -10,7 +10,9 @@ public enum SteamProblemKind
     WrongPassword,
     WrongGuardCode,
     SignInExpired,
+    NotApproved,
     RateLimited,
+    AccountRestricted,
     NotOwned,
     BuildUnavailable,
     NoConnection,
@@ -54,6 +56,10 @@ public sealed partial record SteamProblem(SteamProblemKind Kind, string Message)
         ("Connection timeout downloading", SteamProblemKind.ConnectionLost),
         ("Encountered error downloading", SteamProblemKind.ConnectionLost),
         ("Encountered unexpected error downloading", SteamProblemKind.ConnectionLost),
+        ("The SSL connection could not be established", SteamProblemKind.NoConnection),
+        ("actively refused", SteamProblemKind.NoConnection),
+        ("did not properly respond after a period of time", SteamProblemKind.NoConnection),
+        ("forcibly closed by the remote host", SteamProblemKind.ConnectionLost),
         ("Failed to authenticate with Steam", SteamProblemKind.SignInFailed),
         ("Unable to login to Steam3", SteamProblemKind.SignInFailed),
         ("Unable to get steam3 credentials", SteamProblemKind.SignInFailed),
@@ -117,11 +123,14 @@ public sealed partial record SteamProblem(SteamProblemKind Kind, string Message)
 
     private static SteamProblemKind? FromSteamResult(string result) => result switch
     {
-        "InvalidPassword" or "InvalidName" or "AccountNotFound" => SteamProblemKind.WrongPassword,
+        "InvalidPassword" or "InvalidName" or "IllegalPassword" or "PasswordUnset" or "AccountNotFound" => SteamProblemKind.WrongPassword,
         "TwoFactorCodeMismatch" or "TwoFactorActivationCodeMismatch" or "InvalidLoginAuthCode" => SteamProblemKind.WrongGuardCode,
-        "ExpiredLoginAuthCode" or "Expired" => SteamProblemKind.SignInExpired,
+        "ExpiredLoginAuthCode" or "Expired" or "FileNotFound" => SteamProblemKind.SignInExpired,
+        "AccessDenied" or "Cancelled" or "Revoked" => SteamProblemKind.NotApproved,
         "RateLimitExceeded" or "AccountLoginDeniedThrottle" or "LimitExceeded" => SteamProblemKind.RateLimited,
-        "ServiceUnavailable" or "Busy" or "Timeout" or "NoConnection" or "RemoteCallFailed" => SteamProblemKind.SteamUnavailable,
+        "AccountDisabled" or "AccountLockedDown" or "AccountLogonDeniedVerifiedEmailRequired" or "Banned" or "Suspended" => SteamProblemKind.AccountRestricted,
+        "ServiceUnavailable" or "ServiceReadOnly" or "Busy" or "Timeout" or "NoConnection" or "RemoteCallFailed" or "TryAnotherCM" => SteamProblemKind.SteamUnavailable,
+        "ConnectFailed" or "HostUnreachable" or "NetworkFailure" => SteamProblemKind.NoConnection,
         _ => null
     };
 
@@ -137,6 +146,10 @@ public sealed partial record SteamProblem(SteamProblemKind Kind, string Message)
             "Steam did not accept that Steam Guard code. Codes change quickly, so try again with the newest one.",
         SteamProblemKind.SignInExpired =>
             "The Steam sign-in took too long and expired. Try again and enter the newest code, or approve it on your phone, right away.",
+        SteamProblemKind.NotApproved =>
+            "Steam says the sign-in was refused. Try again, and approve it in the Steam Mobile App when it asks.",
+        SteamProblemKind.AccountRestricted =>
+            "Steam does not let this account sign in right now. Sign in at store.steampowered.com to see what Steam needs from you, then try again.",
         SteamProblemKind.RateLimited =>
             "Steam has paused sign-ins because there were too many attempts. Wait about 30 minutes, then try again.",
         SteamProblemKind.NotOwned =>

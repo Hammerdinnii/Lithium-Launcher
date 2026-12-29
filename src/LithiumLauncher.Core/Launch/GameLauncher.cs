@@ -43,11 +43,18 @@ public sealed class GameLauncher(ComponentManifest manifest, SetupInspector insp
         }
         catch (Win32Exception exception)
         {
-            throw new LauncherException(
-                FileProblem.IsBlockedStart(exception.NativeErrorCode) ? FileProblem.Blocked : "The game could not be started. Repair the game files and try again.",
-                exception);
+            throw new LauncherException(DescribeStartError(exception.NativeErrorCode), exception);
         }
     }
+
+    internal static string DescribeStartError(int windowsError) => windowsError switch
+    {
+        740 => "Windows wants to run Rec Room as administrator, so the launcher could not start it. "
+            + "Open the game folder from Settings, right-click RecRoom.exe, and choose Properties, then Compatibility. "
+            + "Turn off \"Run this program as an administrator\" and click Play again.",
+        _ when FileProblem.IsBlockedStart(windowsError) => FileProblem.Blocked,
+        _ => "The game could not be started. Repair the game files and try again."
+    };
 
     internal ProcessStartInfo BuildStartInfo(LauncherConfig config, string executablePath)
     {

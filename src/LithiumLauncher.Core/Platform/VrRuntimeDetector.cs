@@ -9,12 +9,13 @@ public enum VrRuntime
     MetaQuestLink
 }
 
-public sealed record VrFolders(string LocalAppData, string ProgramFiles, string ProgramFilesX86)
+public sealed record VrFolders(string LocalAppData, string ProgramFiles, string ProgramFilesX86, string? OculusBase = null)
 {
     public static VrFolders ForCurrentUser() => new(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+        Environment.GetEnvironmentVariable("OculusBase"));
 }
 
 public sealed class VrRuntimeDetector(IRegistryReader registry, VrFolders folders)
@@ -73,7 +74,7 @@ public sealed class VrRuntimeDetector(IRegistryReader registry, VrFolders folder
     private IEnumerable<string?> FindOculusFolders() =>
     [
         .. OculusKeys.Select(key => registry.Read(key, "Base")),
-        Environment.GetEnvironmentVariable("OculusBase"),
+        folders.OculusBase,
         Combine(folders.ProgramFiles, "Oculus"),
         Combine(folders.ProgramFiles, "Meta Horizon")
     ];
