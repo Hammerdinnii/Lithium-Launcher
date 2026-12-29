@@ -8,6 +8,8 @@ public sealed class GameLogs
 
     private const string LoaderCrashPattern = "preloader_*.log";
 
+    private static readonly TimeSpan FileClockTolerance = TimeSpan.FromMilliseconds(100);
+
     private readonly string _installDirectory;
     private readonly LogFollower? _loader;
     private readonly LogFollower? _unity;
@@ -26,7 +28,7 @@ public sealed class GameLogs
     public static GameLogs Begin(string installDirectory, string? unityLog = null)
     {
         var path = GetPath(installDirectory);
-        var unity = unityLog is null ? null : new LogFollower(unityLog, DateTime.UtcNow);
+        var unity = unityLog is null ? null : new LogFollower(unityLog, DateTime.UtcNow - FileClockTolerance);
         try
         {
             if (File.Exists(path))

@@ -148,6 +148,8 @@ A connection error in the log is only reported when the launcher also cannot rea
 
 The game writes its own connection and VR errors only to Unity's `Player.log`, in the `AppData\LocalLow` folder. A real start without a headset showed this. The launcher reads that file while the game runs, only for these two kinds of lines. The file is full of player names and room details, so it is never copied, and it is not part of support bundles.
 
+A `Player.log` from an earlier session is ignored by its time. File times are rounded down by a few milliseconds, so the launcher allows a difference of 100 milliseconds. Without that, a new log could look older than the start and would never be read.
+
 The old `LogOutput.log` is renamed to `LogOutput.previous.log` before each start. Without that, an error from yesterday could be blamed for a problem today.
 
 An error code after more than 20 seconds is not reported on its own, because Rec Room can also end with one when a player closes it. The code is still in the launcher log.

@@ -130,6 +130,18 @@ public sealed class GameWatcherTests : IDisposable
         Assert.Equal(["new session"], logs.ReadNewUnityLines(gameHasClosed: false));
     }
 
+    [Fact]
+    public void UnityLogIsReadWhenTheFileClockIsSlightlyBehind()
+    {
+        var started = DateTime.UtcNow;
+        var unity = Path.Combine(_workspace.Root, "Player.log");
+        var logs = GameLogs.Begin(_workspace.GameDirectory, unity);
+        File.WriteAllText(unity, "new session\n");
+        File.SetLastWriteTimeUtc(unity, started.AddMilliseconds(-20));
+
+        Assert.Equal(["new session"], logs.ReadNewUnityLines(gameHasClosed: false));
+    }
+
     [Theory]
     [InlineData("Example Studio\nExample Game", true)]
     [InlineData("Example Studio\r\nExample Game\r\n", true)]
