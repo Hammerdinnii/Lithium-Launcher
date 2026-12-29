@@ -126,7 +126,7 @@ public sealed class SupportBundleExporter(AppPaths paths)
                         Message = clean(session.Problem?.Message ?? "")
                     }
                     : null,
-                Removed = totals
+                Removed = totals.Select(item => new { What = item.Key, Count = item.Value })
             },
             JsonOptions);
 

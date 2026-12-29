@@ -15,7 +15,7 @@ You need Windows 10 or 11 (64-bit), a Steam account that has Rec Room in its lib
 2. [Check your download](#check-your-download).
 3. Run it. There is no installer.
 4. Click **Install LithiumRR** and sign in to Steam when asked. The launcher does the rest.
-5. When the button changes to **Play**, choose **Screen** or **VR** and click it.
+5. When the button changes to **Play**, choose **Screen** or **VR** and click it. VR needs SteamVR, also with a Meta Quest.
 
 There is nothing to configure. If something breaks, the Play page says what happened and what to do. You can also open **Repair & Details** and click **Verify & Repair Files**.
 
@@ -65,11 +65,11 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Your Steam sign-in.** Your password and Steam Guard code go straight to [DepotDownloader](https://github.com/SteamRE/DepotDownloader), the open-source tool that downloads the game. The launcher never saves or logs them. DepotDownloader itself writes your account name and a sign-in token to a file for a moment. The launcher overwrites and deletes that file right away, and checks again the next time it starts.
 
-**Support bundles.** The export removes your Windows user name, PC name, folder paths, Steam names, IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
+**Support bundles.** The export removes your Windows user name, PC name, folder paths, Rec Room and Steam names, Steam IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
 
 **Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created. If you chose your own folder and it also holds something else, such as another game, the launcher names it and deletes nothing. Mods and other files you put inside the game's own folders are deleted.
 
-**After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's BepInEx log on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
+**After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's logs on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
 ## For the server owner
 

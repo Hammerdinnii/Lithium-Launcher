@@ -11,7 +11,7 @@ public enum GameProblemKind
     ConnectorMissing,
     ConnectorFailed,
     ServerUnreachable,
-    VrRuntimeMissing,
+    SteamVrMissing,
     VrNotReady,
     WindowsComponentMissing,
     Crashed
@@ -33,7 +33,7 @@ public sealed record GameEvidence
 
     public LaunchMode Mode { get; init; } = LaunchMode.Screen;
 
-    public bool? VrRuntimeFound { get; init; }
+    public bool? SteamVrFound { get; init; }
 
     public bool? ServerReachable { get; init; }
 
@@ -68,9 +68,9 @@ public sealed record GameProblem(GameProblemKind Kind, string Title, string Mess
             return GameProblemKind.WindowsComponentMissing;
         }
 
-        if (evidence.Mode == LaunchMode.VR && evidence.VrRuntimeFound == false)
+        if (evidence.Mode == LaunchMode.VR && evidence.SteamVrFound == false)
         {
-            return GameProblemKind.VrRuntimeMissing;
+            return GameProblemKind.SteamVrMissing;
         }
 
         if (evidence.LogMentionsVrTrouble && evidence.Mode == LaunchMode.VR)
@@ -101,10 +101,12 @@ public sealed record GameProblem(GameProblemKind Kind, string Title, string Mess
                 $"The file that connects the game to LithiumRR did not load. {repair}",
             GameProblemKind.ServerUnreachable =>
                 "The LithiumRR server cannot be reached right now. Check your internet connection, or wait until the status above says Online, then try again.",
-            GameProblemKind.VrRuntimeMissing =>
-                "No VR software was found on this PC. Install SteamVR or the Meta Quest Link app and connect your headset, or choose Screen mode.",
+            GameProblemKind.SteamVrMissing =>
+                "SteamVR was not found on this PC. Rec Room needs it for every headset, also for a Meta Quest. Install SteamVR from Steam and connect your headset, or choose Screen mode.",
+            GameProblemKind.VrNotReady when evidence.IsStillRunning =>
+                "Rec Room did not find your headset, so it runs without VR. Close it, connect your headset, and open SteamVR. When SteamVR shows the headset, click Play again. You can also choose Screen mode.",
             GameProblemKind.VrNotReady =>
-                "VR could not start. Connect your headset and open SteamVR or the Meta Quest Link app first, or choose Screen mode.",
+                "VR could not start. Connect your headset and open SteamVR. When SteamVR shows the headset, click Play again. You can also choose Screen mode.",
             GameProblemKind.WindowsComponentMissing =>
                 "Windows is missing a Microsoft component that the game needs. Install the \"Visual C++ Redistributable\" (x64) from microsoft.com, restart your PC, and try again.",
             _ =>

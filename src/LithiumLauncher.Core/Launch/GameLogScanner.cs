@@ -45,6 +45,15 @@ public sealed partial class GameLogScanner
         }
     }
 
+    public void ReadUnity(IEnumerable<string> lines)
+    {
+        foreach (var line in lines)
+        {
+            ConnectionErrors += UnityConnectionTrouble().IsMatch(line) ? 1 : 0;
+            MentionsVrTrouble |= UnityVrTrouble().IsMatch(line);
+        }
+    }
+
     private GameProblemKind? FindLoaderProblem(string level, string message)
     {
         if (message.Contains(Connector, StringComparison.Ordinal))
@@ -81,4 +90,10 @@ public sealed partial class GameLogScanner
         @"VRInitError|HmdNotFound|XR_ERROR_(?:RUNTIME_UNAVAILABLE|RUNTIME_FAILURE|FORM_FACTOR_UNAVAILABLE|INITIALIZATION_FAILED)|(?:failed|unable) to (?:initiali[sz]e|load|start) (?:OpenVR|OpenXR|Oculus|SteamVR)|no (?:active )?(?:OpenXR|VR) runtime",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex VrTrouble();
+
+    [GeneratedRegex(@"Failed to connect to RecNet|System\.Net\.Sockets\.SocketException", RegexOptions.CultureInvariant)]
+    private static partial Regex UnityConnectionTrouble();
+
+    [GeneratedRegex(@"VRInitError_(?!None\b)|Could not initialize OpenVR|Unable to start VR Subsystem", RegexOptions.CultureInvariant)]
+    private static partial Regex UnityVrTrouble();
 }

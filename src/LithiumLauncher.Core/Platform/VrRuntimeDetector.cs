@@ -9,6 +9,14 @@ public enum VrRuntime
     MetaQuestLink
 }
 
+public enum VrReadiness
+{
+    Unknown,
+    Ready,
+    SteamVrMissing,
+    NothingFound
+}
+
 public sealed record VrFolders(string LocalAppData, string ProgramFiles, string ProgramFilesX86, string? OculusBase = null)
 {
     public static VrFolders ForCurrentUser() => new(
@@ -40,7 +48,17 @@ public sealed class VrRuntimeDetector(IRegistryReader registry, VrFolders folder
         @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 250820"
     ];
 
-    public bool? IsInstalled() => registry.IsAvailable ? Find().Count > 0 : null;
+    public VrReadiness Check() => !registry.IsAvailable ? VrReadiness.Unknown
+        : Find() is not { Count: > 0 } found ? VrReadiness.NothingFound
+        : found.Contains(VrRuntime.SteamVr) ? VrReadiness.Ready
+        : VrReadiness.SteamVrMissing;
+
+    public bool? IsSteamVrInstalled() => Check() switch
+    {
+        VrReadiness.Unknown => null,
+        VrReadiness.Ready => true,
+        _ => false
+    };
 
     public IReadOnlyList<VrRuntime> Find()
     {
@@ -50,7 +68,8 @@ public sealed class VrRuntimeDetector(IRegistryReader registry, VrFolders folder
             found.Add(VrRuntime.OpenXr);
         }
 
-        if (FindSteamVrFolders().Any(folder => FileExists(Combine(folder, "bin", "win64", "vrserver.exe"))))
+        if (FindSteamVrFolders().Any(folder =>
+            FileExists(Combine(folder, "bin", "win64", "vrserver.exe")) || FileExists(Combine(folder, "bin", "vrclient_x64.dll"))))
         {
             found.Add(VrRuntime.SteamVr);
         }

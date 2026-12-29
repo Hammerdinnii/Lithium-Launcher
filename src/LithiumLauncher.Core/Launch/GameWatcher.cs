@@ -20,7 +20,7 @@ public sealed record GameChecks
 
     public Func<CancellationToken, Task<bool?>> IsServerReachable { get; init; } = _ => Task.FromResult<bool?>(null);
 
-    public Func<bool?> IsVrRuntimeInstalled { get; init; } = () => null;
+    public Func<bool?> IsSteamVrInstalled { get; init; } = () => null;
 }
 
 public sealed record GameSessionSummary(int ExitCode, int Seconds, LaunchMode Mode, GameProblem? Problem);
@@ -58,7 +58,7 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
             while (await Task.WhenAny(exit, Task.Delay(options.PollInterval, cancellationToken)).ConfigureAwait(false) != exit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _scanner.Read(session.Logs.ReadNewLines(gameHasClosed: false));
+                Scan(gameHasClosed: false);
                 if (_problem is null && await FindProblemWhileRunningAsync().ConfigureAwait(false) is { } found)
                 {
                     Report(found);
@@ -67,7 +67,7 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
 
             var code = await exit.ConfigureAwait(false);
             _clock.Stop();
-            _scanner.Read(session.Logs.ReadNewLines(gameHasClosed: true));
+            Scan(gameHasClosed: true);
             var seconds = (int)_clock.Elapsed.TotalSeconds;
             log.Info($"launch: game closed with code {code} after {seconds} s");
             var closedEarly = code != 0 && _clock.Elapsed <= options.EarlyExit;
@@ -77,6 +77,12 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
             }
 
             return new GameSessionSummary(code, seconds, session.Mode, _problem);
+        }
+
+        private void Scan(bool gameHasClosed)
+        {
+            _scanner.Read(session.Logs.ReadNewLines(gameHasClosed));
+            _scanner.ReadUnity(session.Logs.ReadNewUnityLines(gameHasClosed));
         }
 
         private async Task<GameProblem?> FindProblemWhileRunningAsync()
@@ -107,7 +113,7 @@ public sealed class GameWatcher(ILauncherLog log, GameWatchOptions? options = nu
             Missing = await FindMissingFilesAsync().ConfigureAwait(false),
             LogFinding = _scanner.Finding ?? (session.Logs.HasNewLoaderCrash() ? GameProblemKind.LoaderFailed : null),
             LogMentionsVrTrouble = _scanner.MentionsVrTrouble,
-            VrRuntimeFound = session.Mode == LaunchMode.VR ? checks.IsVrRuntimeInstalled() : null,
+            SteamVrFound = session.Mode == LaunchMode.VR ? checks.IsSteamVrInstalled() : null,
             ServerReachable = closedEarly ? await checks.IsServerReachable(cancellationToken).ConfigureAwait(false) : null
         });
 
