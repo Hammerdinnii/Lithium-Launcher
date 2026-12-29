@@ -17,7 +17,7 @@ public sealed partial class SupportViewModel(AppServices services, IShell shell,
     public IReadOnlyList<string> ScrubbedItems { get; } =
     [
         "Your Windows user name, PC name, and folder paths",
-        "Steam names, IDs, and session tickets",
+        "Rec Room and Steam names, Steam IDs, and session tickets",
         "Passwords, sign-in tokens, cookies, and email addresses",
         "Photon App IDs, the server address, and IP addresses"
     ];

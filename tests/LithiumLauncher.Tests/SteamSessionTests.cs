@@ -64,6 +64,16 @@ public sealed class SteamSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task MobileNoticesNeverOvertakeEachOther()
+    {
+        var steam = new StubSteam("mobile", Password) { MobileNoticeDelay = TimeSpan.FromMilliseconds(600) };
+
+        Assert.True((await RunAsync(steam)).Succeeded);
+
+        Assert.Equal([true, false], steam.MobileNotices.ToArray());
+    }
+
+    [Fact]
     public async Task CancellingTheCodePromptStopsTheTool()
     {
         var result = await RunAsync(new StubSteam("guard_app", Password, [null])).WaitAsync(TimeSpan.FromSeconds(30));

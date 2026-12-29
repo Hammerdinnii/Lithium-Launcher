@@ -25,7 +25,17 @@ public sealed class StubSteam(string username, string password, params string?[]
         return Task.FromResult(_codes.Dequeue());
     }
 
-    public void NotifyMobileConfirmation(bool isWaiting) => MobileNotices.Enqueue(isWaiting);
+    public TimeSpan MobileNoticeDelay { get; init; }
+
+    public void NotifyMobileConfirmation(bool isWaiting)
+    {
+        if (isWaiting)
+        {
+            Thread.Sleep(MobileNoticeDelay);
+        }
+
+        MobileNotices.Enqueue(isWaiting);
+    }
 }
 
 public sealed class RecordingLog : LithiumLauncher.Core.Diagnostics.ILauncherLog

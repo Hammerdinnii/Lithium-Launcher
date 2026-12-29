@@ -16,7 +16,7 @@ public sealed class GameFolderResetTests : IDisposable
     private string Default => _workspace.Paths.DefaultInstallDirectory;
 
     [Fact]
-    public void ManagedFolderIsDeletedAndNothingElse()
+    public async Task ManagedFolderIsDeletedAndNothingElse()
     {
         SyntheticGame.Write(Default);
         var readOnly = _workspace.Write("app/Game/BepInEx/config/locked.cfg", "x");
@@ -24,7 +24,7 @@ public sealed class GameFolderResetTests : IDisposable
         var settings = _workspace.Write("app/launcher-config.json", "{}");
         var similar = _workspace.Write("app/Game2/file.txt", "x");
 
-        Assert.Null(Reset().Delete(Default));
+        Assert.Null(await Reset().DeleteAsync(Default));
 
         Assert.False(Directory.Exists(Default));
         Assert.True(File.Exists(settings));
@@ -34,19 +34,19 @@ public sealed class GameFolderResetTests : IDisposable
     }
 
     [Fact]
-    public void FolderCreatedByTheLauncherCanBeDeleted()
+    public async Task FolderCreatedByTheLauncherCanBeDeleted()
     {
         InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
         SyntheticGame.Write(_workspace.GameDirectory);
 
-        Assert.Null(Reset().Delete(_workspace.GameDirectory));
+        Assert.Null(await Reset().DeleteAsync(_workspace.GameDirectory));
 
         Assert.False(Directory.Exists(_workspace.GameDirectory));
         Assert.True(File.Exists(_neighbor));
     }
 
     [Fact]
-    public void OtherFilesInAFolderTheLauncherCreatedAreProtected()
+    public async Task OtherFilesInAFolderTheLauncherCreatedAreProtected()
     {
         InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
         SyntheticGame.Write(_workspace.GameDirectory);
@@ -54,16 +54,16 @@ public sealed class GameFolderResetTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(save)!);
         File.WriteAllText(save, "not ours");
 
-        AssertRefused(_workspace.GameDirectory, "\"OtherGame\"");
+        await AssertRefusedAsync(_workspace.GameDirectory, "\"OtherGame\"");
         Assert.Equal("not ours", File.ReadAllText(save));
 
         Directory.Move(Path.Combine(_workspace.GameDirectory, "OtherGame"), Path.Combine(_workspace.Root, "OtherGame"));
-        Assert.Null(Reset().Delete(_workspace.GameDirectory));
+        Assert.Null(await Reset().DeleteAsync(_workspace.GameDirectory));
         Assert.True(File.Exists(Path.Combine(_workspace.Root, "OtherGame", "Saves", "save.dat")));
     }
 
     [Fact]
-    public void FilesAddedByTheInstallDoNotBlockAReset()
+    public async Task FilesAddedByTheInstallDoNotBlockAReset()
     {
         InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
         SyntheticGame.Write(_workspace.GameDirectory);
@@ -80,12 +80,12 @@ public sealed class GameFolderResetTests : IDisposable
 
         Directory.CreateDirectory(Path.Combine(_workspace.GameDirectory, "empty", "inside"));
 
-        Assert.Null(Reset().Delete(_workspace.GameDirectory));
+        Assert.Null(await Reset().DeleteAsync(_workspace.GameDirectory));
         Assert.False(Directory.Exists(_workspace.GameDirectory));
     }
 
     [Fact]
-    public void FolderWithoutAReadableFileListIsNotDeleted()
+    public async Task FolderWithoutAReadableFileListIsNotDeleted()
     {
         InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
         Assert.Null(Reset().FindRefusal(_workspace.GameDirectory));
@@ -93,40 +93,40 @@ public sealed class GameFolderResetTests : IDisposable
         SyntheticGame.Write(_workspace.GameDirectory);
         File.Delete(Directory.GetFiles(Path.Combine(_workspace.GameDirectory, ".DepotDownloader"), "*.sha").Single());
 
-        AssertRefused(_workspace.GameDirectory, GameFolderReset.UnknownContents);
+        await AssertRefusedAsync(_workspace.GameDirectory, GameFolderReset.UnknownContents);
         Assert.True(File.Exists(Path.Combine(_workspace.GameDirectory, "GameAssembly.dll")));
     }
 
     [Fact]
-    public void ExistingGameFolderIsNeverDeleted()
+    public async Task ExistingGameFolderIsNeverDeleted()
     {
         var folder = Path.Combine(_workspace.Root, "LithiumRR-game");
         SyntheticGame.Write(folder);
         InstallReceipt.RecordFiles(folder, ["winhttp.dll"]);
 
-        AssertRefused(folder, GameFolderReset.NotOurs);
+        await AssertRefusedAsync(folder, GameFolderReset.NotOurs);
         Assert.True(File.Exists(_neighbor));
     }
 
     [Fact]
-    public void CopiedReceiptDoesNotGiveAwayAnotherFolder()
+    public async Task CopiedReceiptDoesNotGiveAwayAnotherFolder()
     {
         InstallReceipt.ClaimNewFolder(_workspace.GameDirectory);
         var other = Path.GetDirectoryName(_neighbor)!;
         File.Copy(InstallReceipt.GetPath(_workspace.GameDirectory), InstallReceipt.GetPath(other));
 
-        AssertRefused(other, GameFolderReset.NotOurs);
+        await AssertRefusedAsync(other, GameFolderReset.NotOurs);
     }
 
     [Fact]
-    public void FoldersAroundTheLauncherAreRefusedEvenWithAReceipt()
+    public async Task FoldersAroundTheLauncherAreRefusedEvenWithAReceipt()
     {
         foreach (var folder in new[] { _workspace.Root, _workspace.Paths.Root, _workspace.Paths.LogsDirectory, Path.Combine(_workspace.Root, "tool") })
         {
             Directory.CreateDirectory(folder);
             WriteReceipt(folder);
 
-            AssertRefused(folder, "personal files or the launcher itself");
+            await AssertRefusedAsync(folder, "personal files or the launcher itself");
         }
     }
 
@@ -150,31 +150,31 @@ public sealed class GameFolderResetTests : IDisposable
     }
 
     [Fact]
-    public void RoundaboutPathsAreResolvedFirst()
+    public async Task RoundaboutPathsAreResolvedFirst()
     {
         SyntheticGame.Write(Default);
 
-        AssertRefused(Path.Combine(Default, "..", "..", "LithiumRR-game"), GameFolderReset.NotOurs);
+        await AssertRefusedAsync(Path.Combine(Default, "..", "..", "LithiumRR-game"), GameFolderReset.NotOurs);
         Assert.Null(Reset().FindRefusal(Path.Combine(Default, "..", "Game") + Path.DirectorySeparatorChar));
     }
 
     [Fact]
-    public void MissingFolderIsReported() => AssertRefused(Default, "no game files");
+    public Task MissingFolderIsReported() => AssertRefusedAsync(Default, "no game files");
 
     [Fact]
-    public void LinkedInstallFolderIsRefused()
+    public async Task LinkedInstallFolderIsRefused()
     {
         if (!TryLink(Default, Path.GetDirectoryName(_neighbor)!))
         {
             return;
         }
 
-        AssertRefused(Default, "link to another folder");
+        await AssertRefusedAsync(Default, "link to another folder");
         Assert.True(File.Exists(_neighbor));
     }
 
     [Fact]
-    public void LinksInsideTheFolderAreRemovedWithoutTheirTargets()
+    public async Task LinksInsideTheFolderAreRemovedWithoutTheirTargets()
     {
         SyntheticGame.Write(Default);
         if (!TryLink(Path.Combine(Default, "link"), Path.GetDirectoryName(_neighbor)!))
@@ -183,7 +183,7 @@ public sealed class GameFolderResetTests : IDisposable
         }
 
         File.SetAttributes(_neighbor, FileAttributes.ReadOnly);
-        Assert.Null(Reset().Delete(Default));
+        Assert.Null(await Reset().DeleteAsync(Default));
 
         Assert.False(Directory.Exists(Default));
         Assert.Equal("not ours", File.ReadAllText(_neighbor));
@@ -192,7 +192,7 @@ public sealed class GameFolderResetTests : IDisposable
     }
 
     [Fact]
-    public void OpenFileLeavesTheWholeFolderUntouched()
+    public async Task OpenFileLeavesTheWholeFolderUntouched()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -203,7 +203,7 @@ public sealed class GameFolderResetTests : IDisposable
         var before = Directory.GetFiles(Default, "*", SearchOption.AllDirectories).Length;
         using (new FileStream(_workspace.Write("app/Game/open.txt", "x"), FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var exception = Assert.Throws<LauncherException>(() => Reset().Delete(Default));
+            var exception = await Assert.ThrowsAsync<LauncherException>(() => Reset().DeleteAsync(Default));
             Assert.Contains("Nothing was deleted", exception.Message, StringComparison.Ordinal);
         }
 
@@ -236,11 +236,11 @@ public sealed class GameFolderResetTests : IDisposable
         _log,
         Path.Combine(_workspace.Root, "tool", "LithiumRR-Launcher.exe"));
 
-    private void AssertRefused(string folder, string reason)
+    private async Task AssertRefusedAsync(string folder, string reason)
     {
         var refusal = Reset().FindRefusal(folder);
         Assert.NotNull(refusal);
         Assert.Contains(reason, refusal, StringComparison.Ordinal);
-        Assert.Throws<LauncherException>(() => Reset().Delete(folder));
+        await Assert.ThrowsAsync<LauncherException>(() => Reset().DeleteAsync(folder));
     }
 }

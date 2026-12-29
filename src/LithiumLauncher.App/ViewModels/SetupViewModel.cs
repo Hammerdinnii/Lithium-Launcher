@@ -257,7 +257,7 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         try
         {
-            var leftover = await Task.Run(() => _services.GameFolder.Delete(folder));
+            var leftover = await Task.Run(() => _services.GameFolder.DeleteAsync(folder));
             ResetNotice = leftover is null ? null : $"Some old files could not be deleted. You can delete this folder yourself: {leftover}";
             return true;
         }

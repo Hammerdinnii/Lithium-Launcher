@@ -95,10 +95,11 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         private readonly CancellationTokenSource _abort = new();
         private readonly List<string> _sessionSecrets = [credentials.Username];
         private readonly object _problemGate = new();
+        private readonly object _mobileGate = new();
         private volatile SteamProblem? _problem;
         private volatile bool _codeRejected;
         private bool _passwordSent;
-        private bool _mobileWaiting;
+        private volatile bool _mobileWaiting;
 
         public async Task<SteamProblem?> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
         {
@@ -299,10 +300,13 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
 
         private void SetMobileWaiting(bool waiting)
         {
-            if (_mobileWaiting != waiting)
+            lock (_mobileGate)
             {
-                _mobileWaiting = waiting;
-                interaction.NotifyMobileConfirmation(waiting);
+                if (_mobileWaiting != waiting)
+                {
+                    _mobileWaiting = waiting;
+                    interaction.NotifyMobileConfirmation(waiting);
+                }
             }
         }
 
