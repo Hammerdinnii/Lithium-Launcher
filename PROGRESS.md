@@ -108,9 +108,21 @@ Everything from Milestones 5 to 8 was checked again on the Windows 11 PC that ha
 - The delete guard refused every folder outside the managed one, such as the Windows folder, the user folder, and an older game copy. Nothing was deleted for this check.
 - 581 tests.
 
+## Milestone 10
+
+A full test with the real game, the live server, and a real Steam account.
+
+- The complete Steam download works, with two-factor sign-in approved on the phone.
+- The crash banner, the support bundle, and the repair work after the real game was ended by force.
+- A failed or cancelled repair is no longer called verified. The launcher names the damaged files.
+- The Steam sign-in says that Steam Guard comes next. A player can type a code instead of using the phone.
+- Cancel stops the Steam tool right away, also while the tool is silent.
+- Support bundles also remove shortened Photon App IDs.
+- The repair bar fills up, screen readers read the names of the pages, and the Steam tool no longer fills the log.
+- 600 tests.
+
 ## Not tested yet
 
-- A complete Steam download inside the launcher.
 - VR with a headset.
-- The crash banner after a real crash of the game. It was tested with real log lines and with small Windows programs that end with the same error codes.
+- Typing a Steam Guard code with a real account. The real sign-in was approved on the phone.
 - GitHub Actions. The jobs cannot start while the account's budget for private repositories is used up. The scripts in the release workflow were run one by one instead.

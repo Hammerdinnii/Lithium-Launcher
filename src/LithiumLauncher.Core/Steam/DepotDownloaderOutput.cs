@@ -55,6 +55,14 @@ public static partial class DepotDownloaderOutput
 
     public static bool IsMobileConfirmation(string line) => line.Contains("Use the Steam Mobile App to confirm", StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsFileNotice(string line) =>
+        line.StartsWith("Pre-allocating ", StringComparison.Ordinal) || line.StartsWith("Validating ", StringComparison.Ordinal);
+
+    public static bool IsBeforeApproval(string line) =>
+        line.StartsWith("STEAM GUARD", StringComparison.Ordinal)
+        || line.StartsWith("Connecting to Steam3", StringComparison.Ordinal)
+        || line.StartsWith("Logging '", StringComparison.Ordinal);
+
     public static async Task PumpAsync(
         TextReader reader,
         Func<string, Task> onLine,

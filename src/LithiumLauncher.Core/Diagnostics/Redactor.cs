@@ -90,6 +90,7 @@ public sealed class Redactor
             {
                 rules.Add(new Rule("Photon keys", guid.ToString("N"), "[PHOTON-KEY]"));
                 rules.Add(new Rule("Photon keys", guid.ToString("D"), "[PHOTON-KEY]"));
+                rules.Add(new Rule("Photon keys", $"(?<![0-9a-z]){guid.ToString("N")[..8]}[0-9a-f-]*", "[PHOTON-KEY]"));
             }
         }
 

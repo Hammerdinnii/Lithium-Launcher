@@ -236,6 +236,7 @@ public sealed partial class PlayViewModel : ObservableObject
     private async Task PlayAsync()
     {
         _launchError = null;
+        _setup.ForgetFailure();
         DismissGameProblem();
         _isLaunching = true;
         Refresh();
@@ -285,7 +286,7 @@ public sealed partial class PlayViewModel : ObservableObject
                 GameProblem = _setup.IsBusy ? null : GameProblem;
                 Refresh();
                 break;
-            case nameof(SetupViewModel.Failure):
+            case nameof(SetupViewModel.Problem):
                 Refresh();
                 break;
         }
@@ -304,7 +305,7 @@ public sealed partial class PlayViewModel : ObservableObject
             PlayStage.Playing => "Playing",
             _ => "Play"
         };
-        var failure = Stage is PlayStage.Install or PlayStage.Checking ? _setup.Failure : null;
+        var failure = Stage is PlayStage.Install or PlayStage.Checking or PlayStage.Ready ? _setup.Problem : null;
         var problem = _launchError ?? failure ?? (Stage == PlayStage.Install ? _report?.Quarantine?.Summary : null);
         HasProblem = problem is not null && (problem != failure || _setup.HasProblem);
         TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;

@@ -27,14 +27,20 @@ public sealed class StubSteam(string username, string password, params string?[]
 
     public TimeSpan MobileNoticeDelay { get; init; }
 
-    public void NotifyMobileConfirmation(bool isWaiting)
+    public Action<SteamMobileWait>? AnswerMobileWait { get; init; }
+
+    public void NotifyMobileConfirmation(SteamMobileWait? wait)
     {
-        if (isWaiting)
+        if (wait is not null)
         {
             Thread.Sleep(MobileNoticeDelay);
         }
 
-        MobileNotices.Enqueue(isWaiting);
+        MobileNotices.Enqueue(wait is not null);
+        if (wait is not null)
+        {
+            AnswerMobileWait?.Invoke(wait);
+        }
     }
 }
 

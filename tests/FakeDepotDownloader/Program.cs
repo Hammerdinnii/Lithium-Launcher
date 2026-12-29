@@ -52,7 +52,9 @@ if (password != expected)
     return 1;
 }
 
-if (username.StartsWith("guard", StringComparison.Ordinal))
+var usesPhone = username.StartsWith("mobile", StringComparison.Ordinal);
+var typesCode = args.Contains("-no-mobile");
+if (username.StartsWith("guard", StringComparison.Ordinal) || (usesPhone && typesCode))
 {
     var prompt = username.EndsWith("email", StringComparison.Ordinal)
         ? "STEAM GUARD! Please enter the auth code sent to the email at p***r@example.com: "
@@ -65,10 +67,16 @@ if (username.StartsWith("guard", StringComparison.Ordinal))
     }
 }
 
-if (username == "mobile")
+if (usesPhone && !typesCode)
 {
     Console.Error.WriteLine("STEAM GUARD! Use the Steam Mobile App to confirm your sign in...");
-    Thread.Sleep(200);
+    if (username == "mobile_late")
+    {
+        Thread.Sleep(150);
+        Console.WriteLine($"Logging '{username}' into Steam3...");
+    }
+
+    Thread.Sleep(username == "mobile" ? 200 : Timeout.Infinite);
 }
 
 string[]? refusal = username switch
@@ -111,6 +119,7 @@ if (username == "notowned")
 }
 
 var directory = Argument("-dir");
+Console.WriteLine("Pre-allocating " + Path.Combine(directory, "GameAssembly.dll"));
 Console.WriteLine(" 25.00% " + Path.Combine(directory, "GameAssembly.dll"));
 if (username == "oddnames")
 {

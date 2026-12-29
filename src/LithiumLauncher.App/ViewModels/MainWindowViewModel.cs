@@ -4,7 +4,10 @@ using LithiumLauncher.Core;
 
 namespace LithiumLauncher.App.ViewModels;
 
-public sealed record NavigationItem(string Title, string Icon, ObservableObject Content);
+public sealed record NavigationItem(string Title, string Icon, ObservableObject Content)
+{
+    public override string ToString() => Title;
+}
 
 public sealed partial class MainWindowViewModel : ObservableObject
 {

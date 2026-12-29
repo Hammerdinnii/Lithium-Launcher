@@ -207,3 +207,13 @@ Microsoft stopped fixing .NET 8 on 10 November 2026. The launcher carries its ow
 The change is one line in `Directory.Build.props`, one in `global.json`, and one in each workflow. All tests passed on both versions, and both published files opened their window under Wine. The .NET 10 file was then tested on a real Windows 11 PC, where it opened in two seconds. The `.exe` grew from 95 to 101 MB. Players do not need to install anything. Building it needs the .NET 10 SDK.
 
 To go back, revert the commit "Move to .NET 10".
+
+## 31. Two-factor sign-in
+
+Steam checks the password first and Steam Guard after it. A code cannot be asked for on the first page, because Steam sends email codes only after the password was accepted. The first page says so instead.
+
+With the Steam Mobile App, Steam asks for approval on the phone. **Type a code instead** stops the Steam tool and starts it again with `-no-mobile`, its own option for this. The password stays in memory for the second start and is erased after it.
+
+The Steam tool writes to two separate streams, so an older line can arrive after the notice about the phone. Lines that belong to the time before the approval do not end the wait.
+
+On Windows, a read from a silent program cannot be cancelled. Cancel therefore ends the Steam tool first, and the read ends with it.

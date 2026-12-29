@@ -34,8 +34,18 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         SteamProblem? problem;
         try
         {
-            using var session = new Session(credentials, interaction, progress, log);
-            problem = await session.RunAsync(BuildStartInfo(request, credentials), cancellationToken).ConfigureAwait(false);
+            var typesCode = false;
+            while (true)
+            {
+                using var session = new Session(credentials, interaction, progress, log);
+                problem = await session.RunAsync(BuildStartInfo(request, credentials, typesCode), cancellationToken).ConfigureAwait(false);
+                if (typesCode || !session.CodeWanted)
+                {
+                    break;
+                }
+
+                typesCode = true;
+            }
         }
         finally
         {
@@ -49,7 +59,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         return new DepotDownloadResult(problem, guard.LeftoversRemain);
     }
 
-    internal ProcessStartInfo BuildStartInfo(DepotDownloadRequest request, SteamCredentials credentials)
+    internal ProcessStartInfo BuildStartInfo(DepotDownloadRequest request, SteamCredentials credentials, bool typesCode = false)
     {
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         var start = new ProcessStartInfo(request.ExecutablePath)
@@ -82,6 +92,11 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             start.ArgumentList.Add("-validate");
         }
 
+        if (typesCode)
+        {
+            start.ArgumentList.Add("-no-mobile");
+        }
+
         return start;
     }
 
@@ -100,6 +115,9 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
         private volatile bool _codeRejected;
         private bool _passwordSent;
         private volatile bool _mobileWaiting;
+        private volatile bool _codeWanted;
+
+        public bool CodeWanted => _codeWanted;
 
         public async Task<SteamProblem?> RunAsync(ProcessStartInfo start, CancellationToken cancellationToken)
         {
@@ -116,6 +134,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 return SteamProblem.FromStartError(exception.NativeErrorCode);
             }
 
+            using var stop = linked.Token.Register(() => Stop(process));
             try
             {
                 if (OperatingSystem.IsWindows())
@@ -126,6 +145,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 await Task.WhenAll(
                     Pump(process.StandardOutput, process.StandardInput, linked.Token),
                     Pump(process.StandardError, process.StandardInput, linked.Token)).ConfigureAwait(false);
+                linked.Token.ThrowIfCancellationRequested();
                 await process.WaitForExitAsync(linked.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (_abort.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -188,7 +208,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             {
                 SetMobileWaiting(true);
             }
-            else if (_mobileWaiting && !line.StartsWith("STEAM GUARD", StringComparison.Ordinal))
+            else if (_mobileWaiting && !DepotDownloaderOutput.IsBeforeApproval(line))
             {
                 SetMobileWaiting(false);
             }
@@ -197,7 +217,7 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
             Note(fraction is null ? SteamProblem.FromLine(line) : null);
             var safe = Sanitize(line);
             progress?.Report(new DepotDownloadUpdate(fraction, safe));
-            if (fraction is null)
+            if (fraction is null && !DepotDownloaderOutput.IsFileNotice(line))
             {
                 log.Info("steam: " + safe);
             }
@@ -305,7 +325,23 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
                 if (_mobileWaiting != waiting)
                 {
                     _mobileWaiting = waiting;
-                    interaction.NotifyMobileConfirmation(waiting);
+                    interaction.NotifyMobileConfirmation(waiting ? new SteamMobileWait(UseCode, CancelMobileWait) : null);
+                }
+            }
+        }
+
+        private void UseCode() => LeaveMobileWait(() => _codeWanted = true);
+
+        private void CancelMobileWait() => LeaveMobileWait(() => Note(SteamProblem.For(SteamProblemKind.Cancelled)));
+
+        private void LeaveMobileWait(Action decide)
+        {
+            lock (_mobileGate)
+            {
+                if (_mobileWaiting && !_abort.IsCancellationRequested)
+                {
+                    decide();
+                    _ = _abort.CancelAsync();
                 }
             }
         }
@@ -319,15 +355,20 @@ public sealed class DepotDownloaderRunner(GameTarget target, AppPaths paths, ILa
 
         private static async Task StopAsync(Process process)
         {
+            Stop(process);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+        }
+
+        private static void Stop(Process process)
+        {
             try
             {
                 if (!process.HasExited)
                 {
                     process.Kill(entireProcessTree: true);
-                    await process.WaitForExitAsync().ConfigureAwait(false);
                 }
             }
-            catch (InvalidOperationException)
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException)
             {
             }
         }

@@ -65,6 +65,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly AppServices _services;
     private CancellationTokenSource? _running;
     private int _inspections;
+    private string? _checkedFolder;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(CancelCommand), nameof(ResetCommand), nameof(ConfirmResetCommand))]
@@ -75,8 +76,12 @@ public sealed partial class SetupViewModel : ObservableObject
     private bool _isReady;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Summary), nameof(HasProblem))]
+    [NotifyPropertyChangedFor(nameof(Problem), nameof(Summary), nameof(HasProblem))]
     private string? _failure;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Problem), nameof(Summary), nameof(HasProblem))]
+    private string? _gameFileProblem;
 
     [ObservableProperty]
     private string? _technicalDetails;
@@ -123,9 +128,13 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public bool WasCancelled { get; private set; }
 
-    public bool HasProblem => Failure is not null && !WasCancelled;
+    public bool HasProblem => (Failure is not null && !WasCancelled) || GameFileProblem is not null;
 
-    public string Summary => Failure
+    public string? Problem => GameFileProblem is null
+        ? Failure
+        : $"{Failure} {GameFileProblem} Run Verify & Repair Files on the Repair & Details page.".TrimStart();
+
+    public string Summary => Problem
         ?? (IsReady
             ? "Everything is installed and verified."
             : "You do not need this page to play. It shows what the launcher installed and checked, and fixes files that are missing or damaged.");
@@ -133,6 +142,12 @@ public sealed partial class SetupViewModel : ObservableObject
     public bool HasMissingFiles => MissingFiles is not null;
 
     public Task InspectAsync() => IsBusy ? Task.CompletedTask : ReadReportAsync();
+
+    public void ForgetFailure()
+    {
+        Failure = null;
+        TechnicalDetails = null;
+    }
 
     private async Task ReadReportAsync()
     {
@@ -146,19 +161,30 @@ public sealed partial class SetupViewModel : ObservableObject
                 return;
             }
 
+            if (config.InstallDirectory != _checkedFolder)
+            {
+                GameFileProblem = null;
+            }
+
             LastReport = report;
             foreach (var status in report.Steps)
             {
                 Find(status.Step).Apply(status.State, status.Message);
             }
 
-            MissingFiles = report.Quarantine?.Detail;
-            IsReady = report.IsReady;
-            if (IsReady)
+            if (GameFileProblem is not null && report.Get(SetupStep.GameFiles).State == SetupState.Completed)
             {
-                Failure = null;
-                TechnicalDetails = null;
+                Find(SetupStep.GameFiles).Apply(SetupState.NeedsAttention, GameFileProblem);
+                Find(SetupStep.Ready).Apply(SetupState.NeedsAttention, "You can still play, but the game may not work correctly.");
             }
+
+            MissingFiles = report.Quarantine?.Detail;
+            if (report.IsReady && !IsReady && !IsBusy)
+            {
+                ForgetFailure();
+            }
+
+            IsReady = report.IsReady;
 
             Inspected?.Invoke(this, report);
         }
@@ -166,6 +192,7 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             _services.Log.Error("setup check failed", exception);
             WasCancelled = false;
+            IsReady = false;
             Failure = "The install folder could not be read. Choose another folder in Settings.";
         }
     }
@@ -258,6 +285,7 @@ public sealed partial class SetupViewModel : ObservableObject
         try
         {
             var leftover = await Task.Run(() => _services.GameFolder.DeleteAsync(folder));
+            GameFileProblem = null;
             ResetNotice = leftover is null ? null : $"Some old files could not be deleted. You can delete this folder yourself: {leftover}";
             return true;
         }
@@ -275,9 +303,12 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var config = _services.Config;
             var token = _running.Token;
+            var checksEverything = verifyEverything || GameFileProblem is not null;
             var progress = new Progress<InstallProgress>(Apply);
-            var result = await Task.Run(() => _services.Pipeline.RunAsync(config, verifyEverything, SteamPrompt, progress, token));
+            var result = await Task.Run(() => _services.Pipeline.RunAsync(config, checksEverything, SteamPrompt, progress, token));
             WasCancelled = result.WasCancelled;
+            _checkedFolder = config.InstallDirectory;
+            GameFileProblem = result.GameFileProblem;
             TechnicalDetails = result.Succeeded || result.WasCancelled ? null : _services.RecentLog.ToString();
             Failure = result.Succeeded ? null : result.Message;
         }

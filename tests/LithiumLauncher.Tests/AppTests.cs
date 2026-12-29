@@ -1,3 +1,5 @@
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using LithiumLauncher.App.ViewModels;
@@ -66,6 +68,20 @@ public sealed class AppTests(HeadlessApp app)
         Assert.Equal("Downloading Rec Room from Steam…", harness.Main.Play.ActivityText);
         AssertNoJargon(harness.VisibleText);
         harness.Capture("play-installing");
+    });
+
+    [Fact]
+    public Task ScreenReadersHearTheNamesOfThePages() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+
+        var names = harness.Window.GetVisualDescendants()
+            .OfType<ListBoxItem>()
+            .Where(item => item.DataContext is NavigationItem)
+            .Select(item => ControlAutomationPeer.CreatePeerForElement(item).GetName());
+
+        Assert.Equal(["Play", "Settings", "Repair & Details", "Verify Trust"], names);
     });
 
     [Theory]
@@ -230,6 +246,58 @@ public sealed class AppTests(HeadlessApp app)
     });
 
     [Fact]
+    public Task SteamGuardIsAnnouncedAndPhoneApprovalCanBecomeACode() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness();
+        await harness.StartAsync();
+        harness.Open(harness.Main.Setup);
+        var prompt = harness.Main.SteamPrompt;
+
+        var running = harness.Main.Setup.StartCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => FocusedBox(harness) == "Steam account name");
+        Assert.Contains("Steam Guard comes next.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("steam-sign-in");
+        prompt.Username = "mobile_waits";
+        prompt.Password = "correct-horse-battery";
+        prompt.SubmitCredentialsCommand.Execute(null);
+
+        await AppHarness.WaitForAsync(() => prompt.IsWaitingForMobile);
+        harness.Capture("steam-phone");
+        prompt.TypeCodeCommand.Execute(null);
+
+        await AppHarness.WaitForAsync(() => FocusedBox(harness) == "Steam Guard code");
+        Assert.False(prompt.IsWaitingForMobile);
+        prompt.GuardCode = "R2D2C";
+        prompt.SubmitCodeCommand.Execute(null);
+        await running;
+
+        Assert.Null(harness.Main.Setup.Failure);
+        Assert.False(prompt.IsOpen);
+        Assert.True(harness.Main.Play.IsReady);
+    });
+
+    [Fact]
+    public Task WaitingForThePhoneCanBeCancelledInTheWindow() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness();
+        await harness.StartAsync();
+        var prompt = harness.Main.SteamPrompt;
+
+        var running = harness.Main.Setup.StartCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => prompt.IsAskingCredentials);
+        prompt.Username = "mobile_waits";
+        prompt.Password = "correct-horse-battery";
+        prompt.SubmitCredentialsCommand.Execute(null);
+        await AppHarness.WaitForAsync(() => prompt.IsWaitingForMobile);
+        prompt.StopWaitingCommand.Execute(null);
+        await running;
+
+        Assert.False(prompt.IsOpen);
+        Assert.True(harness.Main.Setup.WasCancelled);
+        Assert.False(harness.Main.Play.IsReady);
+    });
+
+    [Fact]
     public Task CancellingSetupClosesTheSteamPrompt() => app.RunAsync(async () =>
     {
         using var harness = new AppHarness();
@@ -346,6 +414,9 @@ public sealed class AppTests(HeadlessApp app)
         prompt.Close();
         Assert.Null(await request);
     });
+
+    private static string? FocusedBox(AppHarness harness) =>
+        harness.Window.FocusManager?.GetFocusedElement() is TextBox box ? AutomationProperties.GetName(box) : null;
 
     private static string ReadGameConfig(AppHarness harness) => File.ReadAllText(Path.Combine(
         harness.Services.Config.InstallDirectory,

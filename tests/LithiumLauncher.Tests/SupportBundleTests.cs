@@ -233,6 +233,19 @@ public sealed class SupportBundleTests : IDisposable
         Assert.Equal("Closed for [USER]", session.GetProperty("Message").GetString());
     }
 
+    [Theory]
+    [InlineData("AppId 2b7e1516-28ae-4d2a-abf7-158809cf4f3c", "AppId [PHOTON-KEY]")]
+    [InlineData("AppId 2b7e1516...", "AppId [PHOTON-KEY]...")]
+    [InlineData("AppId 2B7E1516-28ae-****", "AppId [PHOTON-KEY]****")]
+    [InlineData("using \"2b7e151628ae\"", "using \"[PHOTON-KEY]\"")]
+    [InlineData("offset a2b7e1516", "offset a2b7e1516")]
+    public void ShortenedPhotonKeysAreRemovedToo(string line, string expected)
+    {
+        var redactor = new Redactor(new RedactionContext { PhotonAppIds = ["2b7e1516-28ae-4d2a-abf7-158809cf4f3c"] });
+
+        Assert.Equal(expected, redactor.Redact(line).Text);
+    }
+
     [Fact]
     public async Task SummaryStaysReadableWhateverWasRemoved()
     {
