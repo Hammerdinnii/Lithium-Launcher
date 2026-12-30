@@ -12,6 +12,8 @@ public sealed record AppPaths(string Root)
 
     public string ComponentCache => Path.Combine(Root, "components");
 
+    public string RemovedPlugins => Path.Combine(Root, "removed-plugins");
+
     public string ToolSessions => Path.Combine(Root, "tool-sessions");
 
     public string TokenJournal => Path.Combine(Root, "steam-session.pending.json");

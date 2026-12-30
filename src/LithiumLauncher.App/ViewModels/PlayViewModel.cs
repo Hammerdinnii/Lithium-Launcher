@@ -41,6 +41,7 @@ public sealed partial class PlayViewModel : ObservableObject
     private bool _isRunning;
     private bool _isFirstLaunch;
     private bool _isPreparing;
+    private IReadOnlyList<string> _skippedPlugins = [];
     private VrReadiness _vr;
 
     [ObservableProperty]
@@ -75,12 +76,13 @@ public sealed partial class PlayViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasGameProblem), nameof(GameProblemTitle), nameof(GameProblemMessage), nameof(ShowFirstLaunchNote))]
     private GameProblem? _gameProblem;
 
-    public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, NoticesViewModel notices, Action openDetails)
+    public PlayViewModel(AppServices services, SetupViewModel setup, SupportViewModel support, NoticesViewModel notices, LiveViewModel live, Action openDetails)
     {
         _services = services;
         _setup = setup;
         Support = support;
         Notices = notices;
+        Live = live;
         _openDetails = openDetails;
         setup.Inspected += (_, report) =>
         {
@@ -115,6 +117,8 @@ public sealed partial class PlayViewModel : ObservableObject
     public SupportViewModel Support { get; }
 
     public NoticesViewModel Notices { get; }
+
+    public LiveViewModel Live { get; }
 
     public string VrHint => _vr == VrReadiness.SteamVrMissing
         ? "SteamVR was not found on this PC. Rec Room needs it for every headset, also for a Meta Quest. Install it from Steam. You can still start in VR, or play on your screen."
@@ -207,7 +211,11 @@ public sealed partial class PlayViewModel : ObservableObject
         try
         {
             var status = _services.Status.GetStatusAsync(_services.Config.ServerUrl, _polling.Token);
-            await Task.WhenAll(status, _services.RefreshRemoteConfigAsync(_polling.Token), CheckVrAsync());
+            await Task.WhenAll(
+                status,
+                _services.RefreshRemoteConfigAsync(_polling.Token),
+                Live.RefreshAsync(_polling.Token),
+                CheckVrAsync());
             Status = await status;
             Refresh();
         }
@@ -250,7 +258,9 @@ public sealed partial class PlayViewModel : ObservableObject
         try
         {
             var config = _services.Config;
-            using var session = await Task.Run(() => _services.Launcher.StartAsync(config));
+            var plugins = _services.Plugins;
+            using var session = await Task.Run(() => _services.Launcher.StartAsync(config, plugins));
+            _skippedPlugins = session.SkippedPlugins;
             _isLaunching = false;
             _isRunning = true;
             _isFirstLaunch = _isPreparing = session.IsFirstLaunch;
@@ -365,6 +375,8 @@ public sealed partial class PlayViewModel : ObservableObject
         PlayStage.Install => DescribeInstall(),
         PlayStage.Waiting => DescribeWaiting(),
         PlayStage.Ready => "Files verified. Ready to go.",
+        PlayStage.Playing when _skippedPlugins.Count > 0 =>
+            $"Rec Room is running without {string.Join(", ", _skippedPlugins)}, because the add-on could not be checked. The launcher tries again next time.",
         PlayStage.Playing when _isPreparing => "Rec Room is starting for the first time.",
         PlayStage.Playing when _isFirstLaunch => "Rec Room is running. Keep the black window open while you play.",
         PlayStage.Playing => "Rec Room is running.",
@@ -439,7 +451,7 @@ public sealed partial class PlayViewModel : ObservableObject
         }
     }
 
-    private static string DescribeEnd(TimeSpan remaining)
+    internal static string DescribeEnd(TimeSpan remaining)
     {
         if (remaining <= TimeSpan.Zero)
         {

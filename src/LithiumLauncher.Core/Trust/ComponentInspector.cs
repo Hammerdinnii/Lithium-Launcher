@@ -62,9 +62,11 @@ public sealed class ComponentInspector(ComponentStore store)
     public async Task<IReadOnlyList<string>> FindUnexpectedLibrariesAsync(
         ComponentManifest manifest,
         string installDirectory,
+        IEnumerable<string>? knownLibraries = null,
         CancellationToken cancellationToken = default)
     {
-        var expected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { manifest.Redirector.EntryPoint };
+        var expected = new HashSet<string>(knownLibraries ?? [], StringComparer.OrdinalIgnoreCase) { manifest.Redirector.EntryPoint };
+        var known = expected.Count;
         await using (var archive = await store.TryOpenCachedAsync(manifest.BepInEx, cancellationToken).ConfigureAwait(false))
         {
             if (archive is not null)
@@ -74,7 +76,7 @@ public sealed class ComponentInspector(ComponentStore store)
             }
         }
 
-        var hasArchive = expected.Count > 1;
+        var hasArchive = expected.Count > known;
         var unexpected = new List<string>();
         foreach (var folder in GuardedFolders)
         {

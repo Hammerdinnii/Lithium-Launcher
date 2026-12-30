@@ -16,7 +16,17 @@ The launcher reads one more public address on the LithiumRR server, so that play
   "readyForPlay": true,
   "announcement": "Double XP this weekend. Join us on Saturday at 20:00 UTC.",
   "latestLauncherVersion": "1.2.0",
-  "minLauncherVersion": "1.0.0"
+  "minLauncherVersion": "1.0.0",
+  "plugins": [
+    {
+      "id": "LithiumGameplay",
+      "version": "1.1.0",
+      "downloadUrl": "https://github.com/Hammerdinnii/Lithium-Launcher/releases/download/v1.1.0/LithiumGameplay.dll",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "required": false,
+      "enabled": true
+    }
+  ]
 }
 ```
 
@@ -29,6 +39,7 @@ The launcher reads one more public address on the LithiumRR server, so that play
 | `announcement` | No | One short message for the top of the Play page |
 | `latestLauncherVersion` | No | Newest launcher version, such as `1.2.0` |
 | `minLauncherVersion` | No | Oldest launcher version that still works with the server |
+| `plugins` | No | Game add-ons that the launcher installs. See [Add-ons](#add-ons) |
 
 The launcher ignores every other field, including `baseUrl` and `multiplayerMode`. It never takes a server address from this answer, so the answer cannot send players somewhere else.
 
@@ -43,6 +54,33 @@ All three fields are optional. A server that does not send them works as before.
 Versions look like `1.2.0` or `1.2.0-beta.1`. A leading `v` is allowed. A preview version is older than the finished one.
 
 The notice has a button to the GitHub releases page only in public releases. A private test build tells players to ask for the new file instead, because they cannot open the private repository.
+
+## Add-ons
+
+Each entry in `plugins` is one `.dll` file for `BepInEx/plugins`. The LithiumRR server fills the list from its `LAUNCHER_PLUGINS` setting. An empty list, or no list, means no add-ons.
+
+| Field | Required | Rule |
+| --- | --- | --- |
+| `id` | Yes | The file name without `.dll`. 1 to 64 letters, digits, dots, dashes, or underscores, starting with a letter or digit |
+| `version` | Yes | Such as `1.2.3` |
+| `downloadUrl` | Yes | `https` on port 443, at `github.com`, `objects.githubusercontent.com`, or the server's own address |
+| `sha256` | Yes | 64 lowercase hex digits |
+| `required` | No | `true` stops the launch when the file cannot be installed. Default `false` |
+| `enabled` | No | `false` takes the add-on away from players again. Default `true` |
+
+The launcher ignores an entry that breaks a rule, writes that to its log, and uses the others. At most 20 entries are read. `RecNetPlugin` cannot be used as an `id`, because that file is the redirector.
+
+Before every launch, the launcher does this for each add-on:
+
+1. It compares the installed file with `sha256`. If they match, nothing is downloaded.
+2. Otherwise it downloads the file to a temporary name. A file over 32 MB or a download over 60 seconds is stopped.
+3. It moves the file into place only when its SHA-256 matches.
+
+GitHub sends release downloads on to `release-assets.githubusercontent.com`. The launcher follows that one redirect, but the address cannot be used in the list.
+
+An installed add-on that does not match, or that is no longer in the list, is moved to `%LOCALAPPDATA%\LithiumRR\removed-plugins`. Other files that a player added are not touched, unless they have the same name as an add-on in the list.
+
+Players can turn optional add-ons off with **Use optional LithiumRR add-ons** under Settings. A launcher that uses a server address from **Advanced (Custom Server)** installs no add-ons at all.
 
 ## Public by design
 

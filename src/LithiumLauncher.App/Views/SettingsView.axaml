@@ -20,6 +20,12 @@
           <TextBlock Text="Extra launch flags (optional)" FontWeight="Medium" />
           <TextBox Text="{Binding CustomLaunchFlags}" AutomationProperties.Name="Extra launch flags" />
         </StackPanel>
+        <CheckBox IsChecked="{Binding OptionalPlugins}" AutomationProperties.Name="Use optional LithiumRR add-ons">
+          <StackPanel>
+            <TextBlock Text="Use optional LithiumRR add-ons" FontWeight="Medium" />
+            <TextBlock Classes="muted" Text="Small extras for the game, such as the F8 overlay. The launcher checks each one before every start." />
+          </StackPanel>
+        </CheckBox>
         <Expander IsExpanded="{Binding IsAdvancedOpen}" HorizontalAlignment="Stretch">
           <Expander.Header>
             <StackPanel Orientation="Horizontal" Spacing="12">

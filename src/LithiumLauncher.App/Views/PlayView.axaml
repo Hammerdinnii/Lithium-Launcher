@@ -57,6 +57,19 @@
       </Grid>
     </Border>
 
+    <Border Classes="card bar" IsVisible="{Binding Live.IsVisible}">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+        <TextBlock Text="Live" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Live.Title}" FontWeight="Medium" AutomationProperties.Name="Live news" />
+          <TextBlock Classes="muted" Text="{Binding Live.Summary}" IsVisible="{Binding Live.HasSummary}" />
+          <TextBlock Classes="muted" Text="{Binding Live.Status}" IsVisible="{Binding Live.HasStatus}" />
+        </StackPanel>
+        <Button Grid.Column="2" Content="Read more" Command="{Binding Live.ReadMoreCommand}" IsVisible="{Binding Live.CanReadMore}" VerticalAlignment="Center" />
+        <Button Grid.Column="3" Content="Create account" Command="{Binding Live.CreateAccountCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
     <Border Classes="card" Padding="28">
       <Panel>
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">

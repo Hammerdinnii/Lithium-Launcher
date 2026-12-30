@@ -5,6 +5,7 @@ using LithiumLauncher.App.Services;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Install;
+using LithiumLauncher.Core.Plugins;
 using LithiumLauncher.Core.Trust;
 
 namespace LithiumLauncher.App.ViewModels;
@@ -23,6 +24,8 @@ public sealed class ComponentTrustViewModel(ComponentTrust trust, IShell shell)
 
     public bool IsProblem => trust.State is TrustState.Modified or TrustState.CannotVerify;
 
+    private bool IsPlugin => trust.Component.EntryPoint.StartsWith(ServerPlugin.Folder, StringComparison.Ordinal) && trust.Component.Id != ComponentManifest.RedirectorId;
+
     public string StateLabel => trust.State switch
     {
         TrustState.Verified => "Verified",
@@ -36,10 +39,12 @@ public sealed class ComponentTrustViewModel(ComponentTrust trust, IShell shell)
     {
         TrustState.Verified when trust.FilesChecked > 1 => $"All {trust.FilesChecked} installed files match the pinned archive.",
         TrustState.Verified => "The installed file matches this checksum exactly.",
+        TrustState.Modified when IsPlugin => "The installed file has a different checksum. It is replaced the next time you click Play.",
         TrustState.Modified when trust.Component.Kind == ComponentKind.File => $"The installed file has a different checksum: {trust.InstalledSha256}",
         TrustState.Modified => $"{trust.Problems.Count} of {trust.FilesChecked} files differ from the pinned archive. Run Verify & Repair.",
         TrustState.CannotVerify => "The pinned archive is not available to compare against. Run Verify & Repair.",
         _ when trust.Component.Id == ComponentManifest.DepotDownloaderId => "Checked before each use, then removed. It is never kept installed.",
+        _ when IsPlugin => "This add-on is downloaded and checked the next time you click Play.",
         _ => "This checksum is enforced when setup downloads the file."
     };
 
@@ -124,6 +129,13 @@ public sealed partial class TrustViewModel(AppServices services, IShell shell) :
             reports.Insert(2, await services.Components.InspectAsync(unity, directory));
         }
 
-        return (reports, await services.Components.FindUnexpectedLibrariesAsync(manifest, directory));
+        var plugins = services.Plugins.GetWanted(services.Config.OptionalPlugins).ToArray();
+        foreach (var plugin in plugins)
+        {
+            reports.Add(await services.Components.InspectAsync(plugin.ToComponent(), directory));
+        }
+
+        var known = plugins.Select(plugin => plugin.RelativePath);
+        return (reports, await services.Components.FindUnexpectedLibrariesAsync(manifest, directory, known));
     }
 }

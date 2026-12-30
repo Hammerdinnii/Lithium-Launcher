@@ -140,6 +140,9 @@ public sealed class ConfigurationTests : IDisposable
             [Advanced]
 
             Debug = false
+            Suppress DUID Mismatch = true
+            Simulate DUID Mismatch = false
+            Corrupt Stored DUID = false
 
 
             """.ReplaceLineEndings("\n");
@@ -172,6 +175,29 @@ public sealed class ConfigurationTests : IDisposable
         Assert.Equal("true", values[("Signing", "Disable Signature Verification")]);
         Assert.Contains("# Setting type: Boolean", merged, StringComparison.Ordinal);
         Assert.Equal(merged, BepInExConfigFile.Merge(merged, RedirectorConfig.GetRequiredSettings(TestComponents.Config("/game"))));
+    }
+
+    [Theory]
+    [InlineData("Suppress DUID Mismatch = false")]
+    [InlineData("Suppress DUID Mismatch = true\nSimulate DUID Mismatch = true")]
+    [InlineData("Suppress DUID Mismatch = true\nCorrupt Stored DUID = true")]
+    [InlineData("")]
+    public async Task NewPlayersNeverMeetTheDeviceIdCheck(string advanced)
+    {
+        var config = TestComponents.Config(_workspace.GameDirectory);
+        var path = Path.Combine(_workspace.Root, "net.rec.plugin.cfg");
+        await RedirectorConfig.WriteAsync(path, config);
+        var kept = (await File.ReadAllTextAsync(path)).Split("Suppress DUID Mismatch")[0];
+        await File.WriteAllTextAsync(path, kept + advanced);
+        Assert.False(RedirectorConfig.IsCurrent(path, config));
+
+        await RedirectorConfig.WriteAsync(path, config);
+
+        var values = BepInExConfigFile.Read(await File.ReadAllTextAsync(path));
+        Assert.Equal("true", values[("Advanced", "Suppress DUID Mismatch")]);
+        Assert.Equal("false", values[("Advanced", "Simulate DUID Mismatch")]);
+        Assert.Equal("false", values[("Advanced", "Corrupt Stored DUID")]);
+        Assert.True(RedirectorConfig.IsCurrent(path, config));
     }
 
     [Fact]

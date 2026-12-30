@@ -13,6 +13,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/LithiumLauncher.Core/LithiumLauncher.Core.csproj" />
     <ProjectReference Include="../../src/LithiumLauncher.App/LithiumLauncher.App.csproj" />
+    <ProjectReference Include="../../src/LithiumGameplay.Core/LithiumGameplay.Core.csproj" />
     <ProjectReference Include="../FakeDepotDownloader/FakeDepotDownloader.csproj" />
   </ItemGroup>
 </Project>

@@ -45,4 +45,6 @@ public sealed record LauncherConfig
     public LaunchMode LaunchMode { get; init; } = LaunchMode.Screen;
 
     public string CustomLaunchFlags { get; init; } = "";
+
+    public bool OptionalPlugins { get; init; } = true;
 }

@@ -27,7 +27,7 @@ public sealed class RemoteConfigSource(HttpClient httpClient, AppPaths paths, IL
                 return null;
             }
 
-            config = RemoteConfig.Parse(await response.ReadLimitedAsync(deadline.Token).ConfigureAwait(false));
+            config = RemoteConfig.Parse(await response.ReadLimitedAsync(deadline.Token).ConfigureAwait(false), address);
         }
         catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or IOException or JsonException)
         {
@@ -55,7 +55,7 @@ public sealed class RemoteConfigSource(HttpClient httpClient, AppPaths paths, IL
         {
             var cached = JsonSerializer.Deserialize<CacheFile>(File.ReadAllBytes(paths.RemoteConfigCache));
             return cached?.Config is { } config && string.Equals(cached.Server, ServerUrlPolicy.ToOrigin(address), StringComparison.OrdinalIgnoreCase)
-                ? RemoteConfig.Parse(JsonSerializer.SerializeToUtf8Bytes(config))
+                ? RemoteConfig.Parse(JsonSerializer.SerializeToUtf8Bytes(config), address)
                 : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
