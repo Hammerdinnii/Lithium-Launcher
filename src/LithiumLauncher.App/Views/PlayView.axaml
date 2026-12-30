@@ -64,6 +64,10 @@
           <TextBlock Text="{Binding Live.Title}" FontWeight="Medium" AutomationProperties.Name="Live news" />
           <TextBlock Classes="muted" Text="{Binding Live.Summary}" IsVisible="{Binding Live.HasSummary}" />
           <TextBlock Classes="muted" Text="{Binding Live.Status}" IsVisible="{Binding Live.HasStatus}" />
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <Button Classes="link" Content="Terms" Command="{Binding Live.OpenTermsCommand}" />
+            <Button Classes="link" Content="Privacy" Command="{Binding Live.OpenPrivacyCommand}" />
+          </StackPanel>
         </StackPanel>
         <Button Grid.Column="2" Content="{Binding Live.NewsLabel}" Command="{Binding Live.OpenNewsCommand}" VerticalAlignment="Center" />
         <Button Grid.Column="3" Content="Create account" Command="{Binding Live.CreateAccountCommand}" VerticalAlignment="Center" />

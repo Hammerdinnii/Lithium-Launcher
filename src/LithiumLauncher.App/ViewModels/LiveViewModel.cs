@@ -45,6 +45,12 @@ public sealed partial class LiveViewModel(AppServices services, IShell shell) : 
     [RelayCommand]
     private void CreateAccount() => Open(null, "register");
 
+    [RelayCommand]
+    private void OpenTerms() => Open(null, "www/terms");
+
+    [RelayCommand]
+    private void OpenPrivacy() => Open(null, "www/privacy");
+
     private void Open(Uri? address, string page)
     {
         if (Server is { } server)
