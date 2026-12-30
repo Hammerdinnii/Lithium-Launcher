@@ -19,7 +19,7 @@ The launcher reads one more public address on the LithiumRR server, so that play
   "minLauncherVersion": "1.0.0",
   "plugins": [
     {
-      "id": "LithiumGameplay",
+      "id": "lithium-gameplay",
       "version": "1.1.0",
       "downloadUrl": "https://github.com/Hammerdinnii/Lithium-Launcher/releases/download/v1.1.0/LithiumGameplay.dll",
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",

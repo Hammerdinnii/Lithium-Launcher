@@ -136,11 +136,11 @@ A full test with the real game, the live server, and a real Steam account.
 Client v1.1, on the branch `feat/gameplay-leap-v1.1`.
 
 - The server can offer game add-ons in `/launcher/config.json`. The launcher installs one only when its SHA-256 matches and checks it again before every launch.
-- The Play page has a Live card with the season, the current events, and the latest headline.
+- The Play page has a Live card with the season, the current events, and the latest headline. It links to `/news` and `/register` on the server.
 - `LithiumGameplay` is the first add-on: an overlay with the season, the events, the rules of the current room, and a timer. F8 shows it. It does not change the game rules.
 - The launcher writes the safe device check settings before every launch, so that new accounts are not affected.
 - [`docs/GAMEPLAY_HOOKS_DISCOVERY.md`](docs/GAMEPLAY_HOOKS_DISCOVERY.md) lists what this game build expects from the reward addresses.
-- 783 tests.
+- 784 tests.
 
 ## Not tested yet
 

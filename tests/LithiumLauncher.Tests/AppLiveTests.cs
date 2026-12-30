@@ -27,10 +27,11 @@ public sealed class AppLiveTests(HeadlessApp app)
         Assert.Contains("Double tokens are on  ·  Season 2026-S4 ends in", harness.VisibleText, StringComparison.Ordinal);
         harness.Capture("play-live");
 
-        live.ReadMoreCommand.Execute(null);
+        Assert.Equal("Read more", live.NewsLabel);
+        live.OpenNewsCommand.Execute(null);
         Assert.Equal($"{Server}/www/leaderboards", harness.Shell.Opened?.ToString());
         live.CreateAccountCommand.Execute(null);
-        Assert.Equal($"{Server}/www/register", harness.Shell.Opened?.ToString());
+        Assert.Equal($"{Server}/register", harness.Shell.Opened?.ToString());
     });
 
     [Fact]
@@ -42,8 +43,10 @@ public sealed class AppLiveTests(HeadlessApp app)
 
         Assert.Contains("LithiumRR is live", harness.VisibleText, StringComparison.Ordinal);
         Assert.Contains("Season 2026-S4 ends in", harness.VisibleText, StringComparison.Ordinal);
-        Assert.False(harness.Main.Play.Live.CanReadMore);
+        Assert.Contains("News", harness.VisibleText, StringComparison.Ordinal);
         harness.Capture("play-live-quiet");
+        harness.Main.Play.Live.OpenNewsCommand.Execute(null);
+        Assert.Equal($"{Server}/news", harness.Shell.Opened?.ToString());
     });
 
     [Fact]
@@ -63,6 +66,21 @@ public sealed class AppLiveTests(HeadlessApp app)
         Assert.False(harness.Main.Play.Live.IsVisible);
     });
 
+    [Fact]
+    public Task LinksFollowACustomServer() => app.RunAsync(async () =>
+    {
+        const string Other = "https://other.lithium.test";
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        await harness.StartAsync();
+        harness.Services.SaveOverrides(harness.Services.Overrides with { ServerUrl = Other });
+        var live = harness.Main.Play.Live;
+
+        live.CreateAccountCommand.Execute(null);
+        Assert.Equal($"{Other}/register", harness.Shell.Opened?.ToString());
+        live.OpenNewsCommand.Execute(null);
+        Assert.Equal($"{Other}/news", harness.Shell.Opened?.ToString());
+    });
+
     [Theory]
     [InlineData("https://evil.test/www/news")]
     [InlineData("http://play.lithium.test/www/news")]
@@ -75,10 +93,10 @@ public sealed class AppLiveTests(HeadlessApp app)
         harness.Http.Json(GameplayUrl, GameplayTests.LiveConfig.Replace($"{Server}/www/leaderboards", link, StringComparison.Ordinal));
         await harness.StartAsync();
 
-        harness.Main.Play.Live.ReadMoreCommand.Execute(null);
+        harness.Main.Play.Live.OpenNewsCommand.Execute(null);
 
-        Assert.False(harness.Main.Play.Live.CanReadMore);
-        Assert.Null(harness.Shell.Opened);
+        Assert.Equal("News", harness.Main.Play.Live.NewsLabel);
+        Assert.Equal($"{Server}/news", harness.Shell.Opened?.ToString());
     });
 
     [Fact]

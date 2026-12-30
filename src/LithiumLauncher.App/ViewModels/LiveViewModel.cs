@@ -9,7 +9,7 @@ namespace LithiumLauncher.App.ViewModels;
 public sealed partial class LiveViewModel(AppServices services, IShell shell) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(Title), nameof(Summary), nameof(HasSummary), nameof(Status), nameof(HasStatus), nameof(CanReadMore))]
+    [NotifyPropertyChangedFor(nameof(IsVisible), nameof(Title), nameof(Summary), nameof(HasSummary), nameof(Status), nameof(HasStatus), nameof(NewsLabel))]
     private GameplayConfig? _config;
 
     public bool IsVisible => Config is not null;
@@ -24,13 +24,15 @@ public sealed partial class LiveViewModel(AppServices services, IShell shell) : 
 
     public bool HasStatus => Status.Length > 0;
 
-    public bool CanReadMore => MoreInfo is not null;
+    public string NewsLabel => MoreInfo is null ? "News" : "Read more";
 
     private LiveEvent? Event => Config?.ActiveEvents.FirstOrDefault();
 
+    private Uri? Server => ServerUrlPolicy.Evaluate(services.Config.ServerUrl).Address;
+
     private Uri? MoreInfo =>
         Uri.TryCreate(Config?.Headline?.MoreInfoUrl, UriKind.Absolute, out var address)
-        && ServerUrlPolicy.Evaluate(services.Config.ServerUrl).Address is { } server
+        && Server is { } server
         && string.Equals(ServerUrlPolicy.ToOrigin(address), ServerUrlPolicy.ToOrigin(server), StringComparison.OrdinalIgnoreCase)
             ? address
             : null;
@@ -38,20 +40,16 @@ public sealed partial class LiveViewModel(AppServices services, IShell shell) : 
     public async Task RefreshAsync(CancellationToken cancellationToken) => Config = await services.GetGameplayConfigAsync(cancellationToken);
 
     [RelayCommand]
-    private void ReadMore()
-    {
-        if (MoreInfo is { } address)
-        {
-            shell.OpenLink(address);
-        }
-    }
+    private void OpenNews() => Open(MoreInfo, "news");
 
     [RelayCommand]
-    private void CreateAccount()
+    private void CreateAccount() => Open(null, "register");
+
+    private void Open(Uri? address, string page)
     {
-        if (ServerUrlPolicy.Evaluate(services.Config.ServerUrl).Address is { } server)
+        if (Server is { } server)
         {
-            shell.OpenLink(new Uri(server, "www/register"));
+            shell.OpenLink(address ?? new Uri(server, page));
         }
     }
 
