@@ -1,0 +1,11 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:LithiumLauncher.App.Views"
+             x:Class="LithiumLauncher.App.Views.TechnicalDetailsView"
+             x:DataType="views:TechnicalDetailsView">
+  <Expander HorizontalAlignment="Stretch" Header="Show technical details">
+    <ScrollViewer MaxHeight="220" HorizontalScrollBarVisibility="Disabled">
+      <SelectableTextBlock Classes="mono" Text="{Binding Text, RelativeSource={RelativeSource AncestorType=views:TechnicalDetailsView}}" AutomationProperties.Name="Technical details" />
+    </ScrollViewer>
+  </Expander>
+</UserControl>

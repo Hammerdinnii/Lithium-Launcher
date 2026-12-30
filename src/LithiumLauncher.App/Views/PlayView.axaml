@@ -1,0 +1,129 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             xmlns:views="using:LithiumLauncher.App.Views"
+             x:Class="LithiumLauncher.App.Views.PlayView"
+             x:DataType="vm:PlayViewModel">
+  <StackPanel Spacing="20">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Classes="title" Text="Rec Room, on LithiumRR" />
+        <TextBlock Classes="muted" Text="{Binding BuildLabel}" />
+      </StackPanel>
+      <Border Grid.Column="1" Background="{StaticResource Card}" CornerRadius="19" Height="38" Padding="16,0" VerticalAlignment="Top">
+        <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+          <Ellipse Classes="dot" Classes.good="{Binding IsOnline}" Classes.warn="{Binding IsTroubled}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding StatusLabel}" FontWeight="Medium" AutomationProperties.Name="Server status" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Classes="card bar" IsVisible="{Binding Notices.HasAnnouncement}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <TextBlock Text="News" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Text="{Binding Notices.Announcement}" VerticalAlignment="Center" AutomationProperties.Name="Announcement" />
+        <Button Grid.Column="2" Content="Dismiss" Command="{Binding Notices.DismissAnnouncementCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card bar" Classes.notice="{Binding Notices.IsUpdateRequired}" IsVisible="{Binding Notices.HasUpdate}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+        <TextBlock Classes.warn="{Binding Notices.IsUpdateRequired}" Text="{Binding Notices.UpdateText}" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Content="Open download page" Command="{Binding Notices.DownloadUpdateCommand}" IsVisible="{Binding Notices.CanDownloadUpdate}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" Content="Dismiss" Command="{Binding Notices.DismissUpdateCommand}" IsVisible="{Binding Notices.CanDismissUpdate}" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card notice" IsVisible="{Binding HasGameProblem}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+        <Viewbox Width="22" Height="22" VerticalAlignment="Top" Margin="0,3,0,0">
+          <Path Width="24" Height="24" Data="{StaticResource IconWarn}" Stroke="{StaticResource Warn}" StrokeThickness="3" StrokeLineCap="Round" />
+        </Viewbox>
+        <StackPanel Grid.Column="1" Spacing="12">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" Text="{Binding GameProblemTitle}" />
+            <TextBlock Text="{Binding GameProblemMessage}" AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+          <WrapPanel>
+            <Button Classes="primary" Content="Repair Game Files" Command="{Binding RepairGameCommand}" Margin="0,0,10,0" />
+            <Button Content="Export Safe Support Bundle (.zip)" Command="{Binding Support.ExportCommand}" />
+          </WrapPanel>
+          <TextBlock Classes.warn="{Binding Support.HasFailed}"
+                     Classes.good="{Binding !Support.HasFailed}"
+                     Text="{Binding Support.Result}"
+                     IsVisible="{Binding Support.Result, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </StackPanel>
+        <Button Grid.Column="2" Content="Dismiss" Command="{Binding DismissGameProblemCommand}" VerticalAlignment="Top" />
+      </Grid>
+    </Border>
+
+    <Border Classes="card" Padding="28">
+      <Panel>
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="24" IsVisible="{Binding !IsInstalling}">
+          <Button Classes="primary play" Content="{Binding PrimaryLabel}" Command="{Binding PrimaryCommand}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+            <Border Background="{StaticResource Canvas}" CornerRadius="9" Padding="4" HorizontalAlignment="Left" IsVisible="{Binding ShowModes}">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <RadioButton Classes="segment" GroupName="Mode" Content="Screen" IsChecked="{Binding IsScreenMode}" />
+                <RadioButton Classes="segment" GroupName="Mode" Content="VR" IsChecked="{Binding IsVrMode}" />
+              </StackPanel>
+            </Border>
+            <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Hint}" />
+            <Button Content="Open Repair &amp; Details" Command="{Binding OpenDetailsCommand}" IsVisible="{Binding HasProblem}" />
+          </StackPanel>
+          <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,20,0,0" IsVisible="{Binding ShowVrHint}">
+            <TextBlock Classes="warn" Text="{Binding VrHint}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Switch to Screen" Command="{Binding SwitchToScreenCommand}" VerticalAlignment="Center" />
+          </Grid>
+          <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{StaticResource Canvas}" CornerRadius="9" Padding="18,14" Margin="0,20,0,0" IsVisible="{Binding ShowFirstLaunchNote}">
+            <TextBlock Text="{x:Static vm:PlayViewModel.FirstLaunchNote}" AutomationProperties.LiveSetting="Polite" />
+          </Border>
+          <views:TechnicalDetailsView Grid.Row="2" Grid.ColumnSpan="2" Margin="0,20,0,0" Text="{Binding TechnicalDetails}" IsVisible="{Binding HasTechnicalDetails}" />
+        </Grid>
+        <StackPanel Spacing="16" IsVisible="{Binding IsInstalling}">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <TextBlock Text="{Binding ActivityText}" FontSize="20" LineHeight="28" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="20" LineHeight="28" FontWeight="SemiBold" />
+          </Grid>
+          <ProgressBar Classes="install" Value="{Binding ProgressValue, Mode=OneWay}" AutomationProperties.Name="Install progress" />
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Classes="muted" Text="You can keep using your PC. Leave this window open until it is done." VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Details" Command="{Binding OpenDetailsCommand}" />
+            <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" />
+          </Grid>
+        </StackPanel>
+      </Panel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,2*" ColumnSpacing="20">
+      <Border Classes="card">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding PlayersText}" FontSize="44" LineHeight="54" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" Text="{Binding PlayersCaption}" />
+          <TextBlock Classes="muted"
+                     Text="{Binding StatusMessage}"
+                     IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Margin="0,10,0,0" />
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Classes="card">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="heading" Text="Weekly Challenge" />
+            <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ChallengeEnds}" />
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding HasChallenge}">
+            <TextBlock Text="{Binding ChallengeTitle}" FontSize="22" LineHeight="30" FontWeight="SemiBold" />
+            <TextBlock Classes="muted"
+                       Text="{Binding ChallengeDescription}"
+                       IsVisible="{Binding ChallengeDescription, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Text="{Binding ChallengeReward}"
+                       IsVisible="{Binding ChallengeReward, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       FontWeight="Medium" />
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding ChallengeEmptyText}" IsVisible="{Binding !HasChallenge}" />
+        </StackPanel>
+      </Border>
+    </Grid>
+  </StackPanel>
+</UserControl>

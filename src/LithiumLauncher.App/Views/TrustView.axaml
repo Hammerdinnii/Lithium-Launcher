@@ -1,0 +1,86 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.TrustView"
+             x:DataType="vm:TrustViewModel">
+  <StackPanel Spacing="20">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="Verify Trust" />
+        <TextBlock Classes="muted" MaxWidth="600" HorizontalAlignment="Left" Text="{Binding Introduction}" />
+      </StackPanel>
+      <Button Grid.Column="1" Content="Check again" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+    </Grid>
+
+    <Border Classes="card">
+      <StackPanel Spacing="14">
+        <TextBlock Classes="heading" Text="This launcher" />
+        <StackPanel Spacing="6">
+          <TextBlock Classes="muted" Text="{Binding ReleaseName}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Border Classes="well">
+              <SelectableTextBlock Classes="mono" Text="{Binding LauncherSha256}" />
+            </Border>
+            <Button Grid.Column="1" Content="Copy SHA-256" Command="{Binding CopyLauncherHashCommand}" />
+          </Grid>
+          <TextBlock Classes="muted" Text="{Binding HashAdvice}" />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding !IsPublicRelease}">
+          <TextBlock Text="This is a private test build" FontWeight="Medium" />
+          <TextBlock Classes="muted" Text="Only use it if you got it directly from the LithiumRR team. It has no public release page or proof of where it was built. Both come with the first public release. The component checks below work as normal." />
+        </StackPanel>
+        <StackPanel Spacing="6" IsVisible="{Binding IsPublicRelease}">
+          <TextBlock Text="Prove where it was built" FontWeight="Medium" />
+          <TextBlock Classes="muted" Text="Install the GitHub CLI and sign in once with gh auth login. Then open a terminal in your download folder and run this command. A tampered launcher could show a false result here, so run the check yourself." />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Border Classes="well">
+              <SelectableTextBlock Classes="mono" Text="{Binding AttestationCommand}" />
+            </Border>
+            <Button Grid.Column="1" Content="Copy command" Command="{Binding CopyCommandCommand}" />
+          </Grid>
+          <TextBlock Classes="muted" Text="“Verification succeeded” means GitHub built this exact file from the public repository." />
+        </StackPanel>
+        <Button Content="View source on GitHub" Command="{Binding OpenRepositoryCommand}" IsVisible="{Binding IsPublicRelease}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="heading" Text="Added components" />
+        <TextBlock Classes="muted" Text="Each download must match its SHA-256 exactly or setup stops." />
+        <TextBlock Classes="warn"
+                   Text="{Binding UnexpectedLibraries}"
+                   IsVisible="{Binding UnexpectedLibraries, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <ItemsControl ItemsSource="{Binding Components}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ComponentTrustViewModel">
+              <StackPanel Spacing="6" Margin="0,14,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted" Text="{Binding Version}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="1" Classes="muted" Classes.good="{Binding IsVerified}" Classes.warn="{Binding IsProblem}" Text="{Binding StateLabel}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                  <Border Classes="well">
+                    <SelectableTextBlock Classes="mono" Text="{Binding PinnedSha256}" />
+                  </Border>
+                  <Button Grid.Column="1" Content="Copy" Command="{Binding CopyCommand}" />
+                </Grid>
+                <TextBlock Classes="muted" Text="{Binding Detail}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="heading" Text="What the redirector changes in the game" />
+        <TextBlock Classes="muted" Text="Rec Room's own servers are gone. To let this build reach a community server, the plugin turns off EasyAntiCheat, server certificate checks, and image signature checks inside the game. Use a password you do not use anywhere else, and only join servers you trust." />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

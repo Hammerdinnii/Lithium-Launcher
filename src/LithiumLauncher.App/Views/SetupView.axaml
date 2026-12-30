@@ -1,0 +1,96 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             xmlns:views="using:LithiumLauncher.App.Views"
+             xmlns:trust="using:LithiumLauncher.Core.Trust"
+             x:Class="LithiumLauncher.App.Views.SetupView"
+             x:DataType="vm:SetupViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.badge">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="CornerRadius" Value="17" />
+      <Setter Property="Background" Value="{StaticResource CardRaised}" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Border.badge.done">
+      <Setter Property="Background" Value="#1E3B2E" />
+    </Style>
+    <Style Selector="Border.badge.warn">
+      <Setter Property="Background" Value="#40341A" />
+    </Style>
+    <Style Selector="Border.badge.running">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="20">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="title" Text="Repair &amp; Details" />
+      <TextBlock Classes="muted" Classes.warn="{Binding HasProblem}" Text="{Binding Summary}" MaxWidth="640" HorizontalAlignment="Left" />
+    </StackPanel>
+
+    <views:TechnicalDetailsView Text="{Binding TechnicalDetails}" IsVisible="{Binding TechnicalDetails, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <Border Classes="card notice" IsVisible="{Binding HasMissingFiles}">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Some files are missing" />
+        <TextBlock Classes="muted" Text="{Binding MissingFiles}" />
+        <Button Classes="primary" Content="{x:Static trust:QuarantineReport.RepairLabel}" Command="{Binding StartCommand}" />
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="muted" Text="Checks every game file and every added file, then replaces only what is wrong. It asks for Steam only if game files need to be downloaded again." />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Classes="primary" Content="Verify &amp; Repair Files" Command="{Binding RepairCommand}" />
+          <Button Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="card" Padding="22,8">
+      <ItemsControl ItemsSource="{Binding Steps}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:SetupStepViewModel">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="0,14">
+              <Border Classes="badge"
+                      Classes.done="{Binding IsCompleted}"
+                      Classes.warn="{Binding NeedsAttention}"
+                      Classes.running="{Binding IsRunning}">
+                <Panel>
+                  <TextBlock Text="{Binding Number}" IsVisible="{Binding IsPending}" Classes="muted" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Number}" IsVisible="{Binding IsRunning}" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  <Viewbox Width="18" Height="18" IsVisible="{Binding IsCompleted}">
+                    <Path Width="24" Height="24" Data="{StaticResource IconCheck}" Stroke="{StaticResource Good}" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                  </Viewbox>
+                  <Viewbox Width="18" Height="18" IsVisible="{Binding NeedsAttention}">
+                    <Path Width="24" Height="24" Data="{StaticResource IconWarn}" Stroke="{StaticResource Warn}" StrokeThickness="3" StrokeLineCap="Round" />
+                  </Viewbox>
+                </Panel>
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" />
+                <TextBlock Classes="muted" Text="{Binding Message}" />
+                <Grid ColumnDefinitions="*,44" ColumnSpacing="12" IsVisible="{Binding ShowProgress}" Margin="0,8,0,0">
+                  <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding IsIndeterminate}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}" />
+                  <TextBlock Grid.Column="1" Classes="muted" Text="{Binding ProgressText}" TextAlignment="Right" />
+                </Grid>
+              </StackPanel>
+              <TextBlock Grid.Column="2" Classes="muted" Classes.warn="{Binding NeedsAttention}" Classes.good="{Binding IsCompleted}" Text="{Binding StateLabel}" FontSize="13" Margin="0,1,0,0" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+
+    <Border Classes="card">
+      <StackPanel Spacing="12">
+        <TextBlock Classes="heading" Text="Start over" />
+        <TextBlock Classes="muted" Text="Deletes the whole game folder and installs everything again. Try the repair above first, because this downloads the game again." />
+        <Button Content="Reset / Clean Reinstall Game Files" Command="{Binding ResetCommand}" />
+        <TextBlock Classes="warn" Text="{Binding ResetNotice}" IsVisible="{Binding ResetNotice, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.ResetPromptView"
+             x:DataType="vm:SetupViewModel">
+  <Border Background="#CC08090B">
+    <Border Classes="card" Width="520" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="16">
+        <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Delete the game folder and start over?" />
+        <TextBlock Text="Everything in this folder is deleted, including mods or other files you added:" />
+        <Border Classes="well">
+          <SelectableTextBlock Classes="mono" Text="{Binding ResetFolder}" AutomationProperties.Name="Folder to delete" />
+        </Border>
+        <TextBlock Classes="muted" Text="Nothing outside this folder is touched. Afterwards you sign in to Steam again, and the whole game is downloaded again." />
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="primary" Content="Delete and reinstall" Command="{Binding ConfirmResetCommand}" />
+          <Button Content="Keep my files" Command="{Binding CancelResetCommand}" IsCancel="{Binding IsConfirmingReset}" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

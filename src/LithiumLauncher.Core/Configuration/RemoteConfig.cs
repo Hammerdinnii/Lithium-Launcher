@@ -1,0 +1,58 @@
+using System.Text.Json;
+
+namespace LithiumLauncher.Core.Configuration;
+
+public sealed record RemoteConfig(bool ReadyForPlay, PhotonSettings Photon)
+{
+    private const int MaxAnnouncementLength = 500;
+
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
+    public string? Announcement { get; init; }
+
+    public string? LatestLauncherVersion { get; init; }
+
+    public string? MinLauncherVersion { get; init; }
+
+    public static RemoteConfig Parse(ReadOnlyMemory<byte> utf8Json)
+    {
+        var document = JsonSerializer.Deserialize<Document>(utf8Json.Span, Options);
+        if (document?.ReadyForPlay is not { } ready)
+        {
+            throw new JsonException("The launcher config does not say whether the server is ready.");
+        }
+
+        return new RemoteConfig(ready, ready ? ReadPhoton(document) : new PhotonSettings())
+        {
+            Announcement = PlainText.Clean(ReadText(document.Announcement), MaxAnnouncementLength),
+            LatestLauncherVersion = LauncherVersion.TryParse(ReadText(document.LatestLauncherVersion))?.ToString(),
+            MinLauncherVersion = LauncherVersion.TryParse(ReadText(document.MinLauncherVersion))?.ToString()
+        };
+    }
+
+    public byte[] ToUtf8Json() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
+
+    private static PhotonSettings ReadPhoton(Document document)
+    {
+        var photon = new PhotonSettings
+        {
+            RealtimeAppId = document.Photon?.RealtimeAppId?.Trim() ?? "",
+            VoiceAppId = document.Photon?.VoiceAppId?.Trim() ?? "",
+            ChatAppId = document.Photon?.ChatAppId?.Trim() ?? ""
+        };
+        return photon.IsComplete
+            ? photon
+            : throw new JsonException("The launcher config says the server is ready, but its Photon App IDs are not usable.");
+    }
+
+    private static string? ReadText(JsonElement? value) => value is { } element ? PlainText.Read(element) : null;
+
+    private sealed record Document(
+        bool? ReadyForPlay,
+        PhotonDocument? Photon,
+        JsonElement? Announcement,
+        JsonElement? LatestLauncherVersion,
+        JsonElement? MinLauncherVersion);
+
+    private sealed record PhotonDocument(string? RealtimeAppId, string? VoiceAppId, string? ChatAppId);
+}

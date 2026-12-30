@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.SteamPromptView"
+             x:DataType="vm:SteamPromptViewModel">
+  <Border Background="#CC08090B">
+    <Border Classes="card" Width="440" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Panel>
+        <StackPanel x:Name="CredentialsPage" Spacing="16" IsVisible="{Binding IsAskingCredentials}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Sign in to Steam" />
+            <TextBlock Classes="muted" Text="{Binding Reason}" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Steam account name" FontWeight="Medium" />
+            <TextBox x:Name="AccountNameBox" Text="{Binding Username}" AutomationProperties.Name="Steam account name" />
+          </StackPanel>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Password" FontWeight="Medium" />
+            <TextBox Text="{Binding Password}" PasswordChar="•" AutomationProperties.Name="Steam password" />
+          </StackPanel>
+          <TextBlock Text="Steam Guard comes next. You approve the sign-in on your phone or type a code." />
+          <TextBlock Classes="warn" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <TextBlock Classes="muted" FontSize="13" LineHeight="19" Text="Your password goes only to DepotDownloader, the open-source Steam tool, and is never saved. The sign-in file that tool creates is deleted right away." />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Content="Sign in" Command="{Binding SubmitCredentialsCommand}" IsDefault="{Binding IsAskingCredentials}" />
+            <Button Content="Cancel" Command="{Binding DismissCommand}" IsCancel="{Binding IsAskingCredentials}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="CodePage" Spacing="16" IsVisible="{Binding IsAskingCode}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Steam Guard" />
+            <TextBlock Classes="muted" Text="{Binding CodeInstruction}" />
+          </StackPanel>
+          <TextBox x:Name="GuardCodeBox" Text="{Binding GuardCode}" MaxLength="16" FontSize="20" AutomationProperties.Name="Steam Guard code" />
+          <TextBlock Classes="warn" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Content="Continue" Command="{Binding SubmitCodeCommand}" IsDefault="{Binding IsAskingCode}" />
+            <Button Content="Cancel" Command="{Binding DismissCommand}" IsCancel="{Binding IsAskingCode}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsWaitingForMobile}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Approve on your phone" />
+            <TextBlock Classes="muted" Text="Open the Steam Mobile App and approve this sign-in. The download starts right after." />
+          </StackPanel>
+          <ProgressBar IsIndeterminate="True" AutomationProperties.Name="Waiting for approval" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="Type a code instead" Command="{Binding TypeCodeCommand}" />
+            <Button Content="Cancel" Command="{Binding StopWaitingCommand}" IsCancel="{Binding IsWaitingForMobile}" />
+          </StackPanel>
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Border>
+</UserControl>
