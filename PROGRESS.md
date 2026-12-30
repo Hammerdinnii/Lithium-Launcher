@@ -126,6 +126,11 @@ A full test with the real game, the live server, and a real Steam account.
 - The first launch after an install says that it takes about a minute and that the black console window must stay open. The note goes away when the mod files are finished, and later launches do not show it.
 - 606 tests.
 
+## Milestone 12
+
+- The launcher remembers damaged game files until a check finishes without problems, also after a cancelled repair or a restart.
+- 610 tests.
+
 ## Not tested yet
 
 - VR with a headset.

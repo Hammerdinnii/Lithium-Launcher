@@ -65,7 +65,6 @@ public sealed partial class SetupViewModel : ObservableObject
     private readonly AppServices _services;
     private CancellationTokenSource? _running;
     private int _inspections;
-    private string? _checkedFolder;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(CancelCommand), nameof(ResetCommand), nameof(ConfirmResetCommand))]
@@ -161,18 +160,14 @@ public sealed partial class SetupViewModel : ObservableObject
                 return;
             }
 
-            if (config.InstallDirectory != _checkedFolder)
-            {
-                GameFileProblem = null;
-            }
-
             LastReport = report;
+            GameFileProblem = report.GameFileProblem;
             foreach (var status in report.Steps)
             {
                 Find(status.Step).Apply(status.State, status.Message);
             }
 
-            if (GameFileProblem is not null && report.Get(SetupStep.GameFiles).State == SetupState.Completed)
+            if (GameFileProblem is not null)
             {
                 Find(SetupStep.GameFiles).Apply(SetupState.NeedsAttention, GameFileProblem);
                 Find(SetupStep.Ready).Apply(SetupState.NeedsAttention, "You can still play, but the game may not work correctly.");
@@ -303,12 +298,9 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var config = _services.Config;
             var token = _running.Token;
-            var checksEverything = verifyEverything || GameFileProblem is not null;
             var progress = new Progress<InstallProgress>(Apply);
-            var result = await Task.Run(() => _services.Pipeline.RunAsync(config, checksEverything, SteamPrompt, progress, token));
+            var result = await Task.Run(() => _services.Pipeline.RunAsync(config, verifyEverything, SteamPrompt, progress, token));
             WasCancelled = result.WasCancelled;
-            _checkedFolder = config.InstallDirectory;
-            GameFileProblem = result.GameFileProblem;
             TechnicalDetails = result.Succeeded || result.WasCancelled ? null : _services.RecentLog.ToString();
             Failure = result.Succeeded ? null : result.Message;
         }

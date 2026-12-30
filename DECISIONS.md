@@ -138,6 +138,8 @@ After an install, the launcher writes `.lithium-launcher.json` into the game fol
 
 **Repair & Details** checks the files again every time it is opened.
 
+The same file remembers how many game files the last finished check found missing or damaged. Only another finished check changes that. A cancelled repair, a failed sign-in, or a restart of the launcher can therefore not make a damaged game look verified.
+
 The launcher cannot know who removed a file, so it says "antivirus tools sometimes remove files like this one" and nothing stronger. It does not suggest turning antivirus off or excluding the whole folder.
 
 ## 25. Noticing crashes

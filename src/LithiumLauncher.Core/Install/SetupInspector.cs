@@ -25,7 +25,11 @@ public enum SetupState
 
 public sealed record SetupStepStatus(SetupStep Step, SetupState State, string Message);
 
-public sealed record SetupReport(GameInstall Install, IReadOnlyList<SetupStepStatus> Steps, QuarantineReport? Quarantine = null)
+public sealed record SetupReport(
+    GameInstall Install,
+    IReadOnlyList<SetupStepStatus> Steps,
+    QuarantineReport? Quarantine = null,
+    string? GameFileProblem = null)
 {
     public bool IsReady => Steps.All(step => step.State == SetupState.Completed);
 
@@ -76,7 +80,8 @@ public sealed class SetupInspector(ComponentManifest manifest, ComponentInspecto
         steps.Add(blocker is null
             ? new SetupStepStatus(SetupStep.Ready, SetupState.Completed, "Everything is verified. You can play.")
             : new SetupStepStatus(SetupStep.Ready, SetupState.Pending, "Finish the steps above first."));
-        return new SetupReport(install, steps, missing);
+        var damage = install.IsValid ? InstallReceipt.Read(directory)?.GameFileProblem : null;
+        return new SetupReport(install, steps, missing, damage);
     }
 
     public ComponentDescriptor? FindUnityLibraries(GameInstall install, out string? unityVersion)

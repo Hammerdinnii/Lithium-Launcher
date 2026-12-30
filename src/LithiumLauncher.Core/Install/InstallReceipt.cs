@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using LithiumLauncher.Core.Game;
 
 namespace LithiumLauncher.Core.Install;
 
@@ -15,6 +17,18 @@ public sealed record InstallReceipt
     public bool CreatedByLauncher { get; init; }
 
     public IReadOnlyList<string> Files { get; init; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? DamagedGameFiles { get; init; }
+
+    [JsonIgnore]
+    public string? GameFileProblem => DamagedGameFiles switch
+    {
+        null => null,
+        <= 0 => "The game files could not be checked.",
+        1 => "1 game file is missing or damaged.",
+        { } count => $"{count} game files are missing or damaged."
+    };
 
     public static string GetPath(string installDirectory) => Path.Combine(installDirectory, FileName);
 
@@ -46,7 +60,7 @@ public sealed record InstallReceipt
 
     public static void RecordFiles(string installDirectory, IEnumerable<string> files)
     {
-        var receipt = Read(installDirectory) ?? new InstallReceipt { Directory = Normalize(installDirectory) };
+        var receipt = ReadOrCreate(installDirectory);
         var recorded = files.Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (!receipt.Files.SequenceEqual(recorded, StringComparer.Ordinal))
         {
@@ -54,8 +68,23 @@ public sealed record InstallReceipt
         }
     }
 
+    public static string? RecordGameFileCheck(string installDirectory, GameFileReport? report)
+    {
+        var previous = ReadOrCreate(installDirectory);
+        var current = previous with { DamagedGameFiles = report is { IsIntact: true } ? null : report?.ProblemCount ?? 0 };
+        if (current.DamagedGameFiles != previous.DamagedGameFiles)
+        {
+            current.Write(installDirectory);
+        }
+
+        return current.GameFileProblem;
+    }
+
     public bool Claims(string installDirectory) =>
         CreatedByLauncher && string.Equals(Directory, Normalize(installDirectory), StringComparison.OrdinalIgnoreCase);
+
+    private static InstallReceipt ReadOrCreate(string installDirectory) =>
+        Read(installDirectory) ?? new InstallReceipt { Directory = Normalize(installDirectory) };
 
     private static string Normalize(string directory) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
 
