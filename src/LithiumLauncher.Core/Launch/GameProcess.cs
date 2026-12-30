@@ -36,5 +36,7 @@ public sealed record GameSession(
     GameLogs Logs,
     bool IsFirstLaunch = false) : IDisposable
 {
+    public IReadOnlyList<string> SkippedPlugins { get; init; } = [];
+
     public void Dispose() => Process.Dispose();
 }

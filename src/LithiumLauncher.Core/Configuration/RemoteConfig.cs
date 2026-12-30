@@ -1,4 +1,5 @@
 using System.Text.Json;
+using LithiumLauncher.Core.Plugins;
 
 namespace LithiumLauncher.Core.Configuration;
 
@@ -14,7 +15,9 @@ public sealed record RemoteConfig(bool ReadyForPlay, PhotonSettings Photon)
 
     public string? MinLauncherVersion { get; init; }
 
-    public static RemoteConfig Parse(ReadOnlyMemory<byte> utf8Json)
+    public ServerPluginList Plugins { get; init; } = ServerPluginList.Empty;
+
+    public static RemoteConfig Parse(ReadOnlyMemory<byte> utf8Json, Uri? server = null)
     {
         var document = JsonSerializer.Deserialize<Document>(utf8Json.Span, Options);
         if (document?.ReadyForPlay is not { } ready)
@@ -26,7 +29,8 @@ public sealed record RemoteConfig(bool ReadyForPlay, PhotonSettings Photon)
         {
             Announcement = PlainText.Clean(ReadText(document.Announcement), MaxAnnouncementLength),
             LatestLauncherVersion = LauncherVersion.TryParse(ReadText(document.LatestLauncherVersion))?.ToString(),
-            MinLauncherVersion = LauncherVersion.TryParse(ReadText(document.MinLauncherVersion))?.ToString()
+            MinLauncherVersion = LauncherVersion.TryParse(ReadText(document.MinLauncherVersion))?.ToString(),
+            Plugins = ServerPluginList.Parse(document.Plugins, server)
         };
     }
 
@@ -52,7 +56,8 @@ public sealed record RemoteConfig(bool ReadyForPlay, PhotonSettings Photon)
         PhotonDocument? Photon,
         JsonElement? Announcement,
         JsonElement? LatestLauncherVersion,
-        JsonElement? MinLauncherVersion);
+        JsonElement? MinLauncherVersion,
+        JsonElement? Plugins);
 
     private sealed record PhotonDocument(string? RealtimeAppId, string? VoiceAppId, string? ChatAppId);
 }

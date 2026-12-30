@@ -69,6 +69,8 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created. If you chose your own folder and it also holds something else, such as another game, the launcher names it and deletes nothing. Mods and other files you put inside the game's own folders are deleted.
 
+**Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8.
+
 **After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's logs on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
 ## For the server owner
@@ -132,6 +134,14 @@ The **Run workflow** button appears once `release.yml` is on the default branch.
 
 A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Published files are never replaced. To fix a release, publish a new version.
 
+### Offer a game add-on
+
+1. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
+2. Upload that file to a GitHub release.
+3. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.
+
+Set `"enabled": false` or empty the list to take an add-on away from every player at their next launch.
+
 ### Change a component
 
 Every component's address, version, size, and SHA-256 is in [`manifests/components.json`](manifests/components.json). Change them together. If the hash does not match the download, setup refuses to continue.
@@ -150,6 +160,8 @@ dotnet test --configuration Release
 | --- | --- |
 | `src/LithiumLauncher.Core` | Settings, downloads, verification, setup, launch, and diagnostics |
 | `src/LithiumLauncher.App` | The Avalonia desktop app |
+| `src/LithiumGameplay.Core` | The live info from the server, the timer, and the overlay text |
+| `src/LithiumGameplay` | The game add-on. Not part of the solution, because it needs files from the installed game |
 | `tests` | Unit, redaction, setup, and window tests |
 | `manifests` | Pinned components and server defaults |
 

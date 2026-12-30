@@ -18,6 +18,8 @@ public sealed record InstallReceipt
 
     public IReadOnlyList<string> Files { get; init; } = [];
 
+    public IReadOnlyList<string> Plugins { get; init; } = [];
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DamagedGameFiles { get; init; }
 
@@ -39,7 +41,7 @@ public sealed record InstallReceipt
             var file = new FileInfo(GetPath(installDirectory));
             return file.Exists && file.Length <= MaxBytes
                 ? JsonSerializer.Deserialize<InstallReceipt>(File.ReadAllText(file.FullName), Options) is { } receipt
-                    ? receipt with { Directory = receipt.Directory ?? "", Files = receipt.Files ?? [] }
+                    ? receipt with { Directory = receipt.Directory ?? "", Files = receipt.Files ?? [], Plugins = receipt.Plugins ?? [] }
                     : null
                 : null;
         }
@@ -65,6 +67,16 @@ public sealed record InstallReceipt
         if (!receipt.Files.SequenceEqual(recorded, StringComparer.Ordinal))
         {
             (receipt with { Files = recorded }).Write(installDirectory);
+        }
+    }
+
+    public static void RecordPlugins(string installDirectory, IEnumerable<string> plugins)
+    {
+        var receipt = ReadOrCreate(installDirectory);
+        var recorded = plugins.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (!receipt.Plugins.SequenceEqual(recorded, StringComparer.Ordinal))
+        {
+            (receipt with { Plugins = recorded }).Write(installDirectory);
         }
     }
 

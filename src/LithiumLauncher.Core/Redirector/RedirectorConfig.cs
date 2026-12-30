@@ -23,7 +23,10 @@ public static class RedirectorConfig
             new BepInExSetting(PhotonSection, "App Id Realtime", PhotonId(config.Photon.RealtimeAppId, "Realtime")),
             new BepInExSetting(PhotonSection, "App Id Voice", PhotonId(config.Photon.VoiceAppId, "Voice")),
             new BepInExSetting(PhotonSection, "App Id Chat", PhotonId(config.Photon.ChatAppId, "Chat")),
-            new BepInExSetting(AdvancedSection, "Debug", "false")
+            new BepInExSetting(AdvancedSection, "Debug", "false"),
+            new BepInExSetting(AdvancedSection, "Suppress DUID Mismatch", "true"),
+            new BepInExSetting(AdvancedSection, "Simulate DUID Mismatch", "false"),
+            new BepInExSetting(AdvancedSection, "Corrupt Stored DUID", "false")
         ];
     }
 

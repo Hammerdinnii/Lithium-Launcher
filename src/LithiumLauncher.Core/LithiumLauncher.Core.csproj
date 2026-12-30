@@ -14,4 +14,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="LithiumLauncher.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../LithiumGameplay.Core/LithiumGameplay.Core.csproj" />
+  </ItemGroup>
 </Project>

@@ -225,3 +225,105 @@ On Windows, a read from a silent program cannot be cancelled. Cancel therefore e
 On its first start, BepInEx builds its own copies of the game's code files. This takes about a minute and shows only a black console window. Closing that window ends the game.
 
 BepInEx writes `BepInEx/interop/assembly-hash.txt` last, when this work is finished. The launcher shows the note while that file is missing. Nothing is saved in the launcher's own settings, so a new install or a cleared folder shows the note again by itself.
+
+## 33. Add-ons that the server can offer
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** How can the server deliver a game add-on without being able to run anything it likes on a player's PC?
+
+**Chosen Answer & Reasoning:** `/launcher/config.json` can list add-ons, each with a fixed SHA-256. The launcher downloads a file only over `https`, only from GitHub or the server itself, and moves it into the game folder only after the SHA-256 matches. It checks every file again before each launch. The full rules are in [`docs/launcher-config.md`](docs/launcher-config.md).
+
+- A wrong or incomplete entry is ignored and logged. One typing mistake on the server must not lock every player out.
+- A required add-on that fails its check stops the launch. An optional one is skipped, and the Play page says so.
+- A file that no longer matches, or that the server no longer lists, is moved to `removed-plugins`. It is not deleted.
+- Add-ons are used only with the server address built into the launcher. A server that a player typed in under Advanced can never install one.
+
+The SHA-256 protects against a changed download. It does not protect against someone who controls the server itself, because that person can also change the list.
+
+**Rejected Alternative:** Building the add-on into the launcher. Every small fix would then need a new launcher release.
+
+**How to Revert / Tune:** Send `"plugins": []` from the server. The limits are constants at the top of `src/LithiumLauncher.Core/Plugins/PluginInstaller.cs` and `ServerPlugin.cs`.
+
+## 34. The extra GitHub download address
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** GitHub sends release downloads on to `release-assets.githubusercontent.com`, which is not one of the three planned addresses. Should the launcher follow?
+
+**Chosen Answer & Reasoning:** Yes, but only as a redirect that starts at `github.com`. Without it, no file from a GitHub release can be downloaded. The server cannot name this address directly, and the SHA-256 check still applies.
+
+**Rejected Alternative:** Allowing every `githubusercontent.com` address. That would include files that any GitHub user can upload.
+
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Plugins/PluginSource.cs`.
+
+## 35. Optional add-ons are on by default
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** Should a player have to turn optional add-ons on first?
+
+**Chosen Answer & Reasoning:** No. The only planned add-on shows nothing until the player presses F8, so installing it changes nothing on screen. **Use optional LithiumRR add-ons** under Settings turns them off. Required add-ons are always used.
+
+**Rejected Alternative:** Off by default. Almost nobody would find the overlay.
+
+**How to Revert / Tune:** `OptionalPlugins` in `src/LithiumLauncher.Core/Configuration/LauncherConfig.cs`.
+
+## 36. LithiumGameplay shows rules but does not change them
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** Should the add-on apply the server's room rules, such as more enemy health?
+
+**Chosen Answer & Reasoning:** No. A patch needs an exact method with one clear meaning, and none of the rules had one. In Rec Room, one player's game also hosts the match for everybody, so a change in one copy would make players disagree. The add-on contains no Harmony patches. For the tougher room rules, the overlay says that it does not change enemies. [`docs/GAMEPLAY_HOOKS_DISCOVERY.md`](docs/GAMEPLAY_HOOKS_DISCOVERY.md) lists what was found.
+
+**Rejected Alternative:** Patching `Enemy.Awake`. The result can be overwritten by the host and covers only part of the rules.
+
+**How to Revert / Tune:** Nothing to turn off. A later patch belongs in its own class in `src/LithiumGameplay`, with its own setting that starts as off.
+
+## 37. How the overlay behaves
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** How can an overlay be useful without getting in the way or crashing the game?
+
+**Chosen Answer & Reasoning:**
+
+- It starts hidden. F8 shows it, F9 starts and stops the timer, and F10 resets it. All keys can be changed in `BepInEx/config/net.lithiumrr.gameplay.cfg`.
+- It sits on the right, below the game's microphone and avatar buttons, so that those stay free.
+- It is drawn with Unity's `OnGUI` and never touches the game's menus.
+- `OnGUI` draws on the PC window only. In VR, the overlay is not expected to be visible inside the headset.
+- Every step is guarded. After an error the overlay hides, and after three errors it stays off until the next start.
+- The live info loads in the background with a five-second limit. Without a connection the game starts as usual.
+- The game remembers the last room after it closes. The overlay shows a room only after one was loaded in this session.
+- The timer is started by hand. The game has no single, clear signal for the start of every kind of match.
+
+**Rejected Alternative:** Adding a panel to the game's own watch menu. It would break with the smallest difference in the menu.
+
+**How to Revert / Tune:** Keys, size, position, and **Show at start** are in the settings file above. Colors, spacing, and the error limit are at the top of `src/LithiumGameplay/Hud.cs`. The text is in `src/LithiumGameplay.Core/HudContent.cs`.
+
+## 38. Two projects for the add-on
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** The add-on needs files from the installed game to build. How can GitHub build and test the repository without them?
+
+**Chosen Answer & Reasoning:** Everything that does not need the game is in `src/LithiumGameplay.Core`. It is part of the solution, is tested like the rest, and is also used by the launcher's Live card. `src/LithiumGameplay` holds only the part that talks to the game. It is not in the solution, so it must be built on a PC with the game installed.
+
+The add-on file is therefore not covered by GitHub's build proof. The SHA-256 in the server's list is what players rely on.
+
+**Rejected Alternative:** Putting the game's interop files into the repository. They are made from the game's own code and must not be shared.
+
+**How to Revert / Tune:** `dotnet build src/LithiumGameplay -c Release`, with `-p:GameDirectory=<folder>` when the game is somewhere else.
+
+## 39. Device check settings are written before every launch
+
+**Date / Task:** 2026-12-30, client v1.1.
+
+**Question:** The redirector has two test settings that make creating an account hang. Should the launcher rely on their default values?
+
+**Chosen Answer & Reasoning:** No. The launcher writes the safe values for all three device check settings each time. A settings file from an older test can then no longer lock a new player out.
+
+**Rejected Alternative:** Writing them only when the file is new.
+
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Redirector/RedirectorConfig.cs`.

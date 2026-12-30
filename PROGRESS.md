@@ -131,8 +131,20 @@ A full test with the real game, the live server, and a real Steam account.
 - The launcher remembers damaged game files until a check finishes without problems, also after a cancelled repair or a restart.
 - 610 tests.
 
+## Milestone 13
+
+Client v1.1, on the branch `feat/gameplay-leap-v1.1`.
+
+- The server can offer game add-ons in `/launcher/config.json`. The launcher installs one only when its SHA-256 matches and checks it again before every launch.
+- The Play page has a Live card with the season, the current events, and the latest headline. It links to `/news` and `/register` on the server.
+- `LithiumGameplay` is the first add-on: an overlay with the season, the events, the rules of the current room, and a timer. F8 shows it. It does not change the game rules.
+- The launcher writes the safe device check settings before every launch, so that new accounts are not affected.
+- [`docs/GAMEPLAY_HOOKS_DISCOVERY.md`](docs/GAMEPLAY_HOOKS_DISCOVERY.md) lists what this game build expects from the reward addresses.
+- 784 tests.
+
 ## Not tested yet
 
 - VR with a headset.
 - Typing a Steam Guard code with a real account. The real sign-in was approved on the phone.
-- GitHub Actions. The jobs cannot start while the account's budget for private repositories is used up. The scripts in the release workflow were run one by one instead.
+- The overlay with a headset. It is drawn on the PC window, so VR players are not expected to see it inside the headset.
+- A full match with the overlay open. It was tested in the dorm and in the Paintball lobby.

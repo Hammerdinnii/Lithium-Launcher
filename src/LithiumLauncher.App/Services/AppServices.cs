@@ -1,3 +1,4 @@
+using LithiumGameplay;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Configuration;
@@ -5,6 +6,7 @@ using LithiumLauncher.Core.Diagnostics;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Platform;
+using LithiumLauncher.Core.Plugins;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Core.Trust;
@@ -38,6 +40,8 @@ public sealed class AppServices
     private readonly ServerDefaults _defaults;
     private readonly PlatformServices _platform;
     private readonly QuarantineDetector _quarantine;
+    private readonly HttpClient _statusClient;
+    private (string Server, GameplayConfigClient Client)? _gameplay;
     private RemoteConfig? _remoteConfig;
     private volatile Redactor _redactor;
 
@@ -51,6 +55,7 @@ public sealed class AppServices
     {
         _platform = platform ?? new PlatformServices();
         _defaults = defaults;
+        _statusClient = statusClient;
         Manifest = manifest;
         _configStore = new ConfigStore(paths, defaults);
         var loaded = _configStore.Load();
@@ -78,7 +83,7 @@ public sealed class AppServices
             _quarantine,
             paths,
             Log);
-        Launcher = new GameLauncher(manifest, Setup, Log, _platform.Games);
+        Launcher = new GameLauncher(manifest, Setup, Log, _platform.Games, new PluginInstaller(statusClient, paths, Log));
         Watcher = new GameWatcher(Log, _platform.GameWatch);
         VrRuntimes = new VrRuntimeDetector(_platform.Registry, _platform.VrFolders);
         Status = new LithiumStatusClient(statusClient);
@@ -96,6 +101,9 @@ public sealed class AppServices
     public string? Announcement => _remoteConfig?.Announcement;
 
     public UpdateAdvice? Update => UpdateAdvice.Find(CurrentVersion, _remoteConfig?.LatestLauncherVersion, _remoteConfig?.MinLauncherVersion);
+
+    public ServerPluginList Plugins =>
+        Overrides.ServerUrl.Length == 0 && _remoteConfig is not null ? _remoteConfig.Plugins : ServerPluginList.Empty;
 
     public ComponentManifest Manifest { get; }
 
@@ -176,8 +184,31 @@ public sealed class AppServices
 
         _remoteConfig = fetched;
         Log.Info(fetched.ReadyForPlay ? "server config: ready for play" : "server config: not ready for play yet");
+        if (fetched.Plugins.Rejected > 0)
+        {
+            Log.Warn($"server config: {fetched.Plugins.Rejected} plugin entries were ignored because they break the plugin rules");
+        }
+
         ApplyConfig();
         ConfigChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<GameplayConfig?> GetGameplayConfigAsync(CancellationToken cancellationToken = default)
+    {
+        var server = Config.ServerUrl;
+        if (ServerUrlPolicy.Evaluate(server).Address is not { } address)
+        {
+            return null;
+        }
+
+        if (_gameplay?.Server != server)
+        {
+            _gameplay = (server, new GameplayConfigClient(_statusClient, address));
+        }
+
+        var client = _gameplay.Value.Client;
+        var refresh = await client.RefreshAsync(cancellationToken);
+        return refresh == ConfigRefresh.Unavailable || Config.ServerUrl != server ? null : client.Current;
     }
 
     public async Task<GameSessionSummary> WatchGameAsync(

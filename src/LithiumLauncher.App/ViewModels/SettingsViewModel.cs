@@ -30,6 +30,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _customLaunchFlags = "";
 
     [ObservableProperty]
+    private bool _optionalPlugins;
+
+    [ObservableProperty]
     private bool _isAdvancedOpen;
 
     [ObservableProperty]
@@ -76,6 +79,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                 ServerUrl = ServerUrlPolicy.Evaluate(ServerUrl).Address is { } address ? ServerUrlPolicy.ToOrigin(address) : "",
                 InstallDirectory = InstallDirectory,
                 CustomLaunchFlags = CustomLaunchFlags,
+                OptionalPlugins = OptionalPlugins,
                 Photon = new PhotonSettings { RealtimeAppId = PhotonRealtime, VoiceAppId = PhotonVoice, ChatAppId = PhotonChat }
             });
             Load();
@@ -169,6 +173,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var overrides = _services.Overrides;
         InstallDirectory = _services.Config.InstallDirectory;
         CustomLaunchFlags = overrides.CustomLaunchFlags;
+        OptionalPlugins = overrides.OptionalPlugins;
         ServerUrl = overrides.ServerUrl;
         PhotonRealtime = overrides.Photon.RealtimeAppId;
         PhotonVoice = overrides.Photon.VoiceAppId;
