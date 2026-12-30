@@ -28,12 +28,7 @@ public sealed record InstallProgress(
     InstallActivity Activity = InstallActivity.Preparing,
     double Overall = 0);
 
-public sealed record InstallResult(
-    bool Succeeded,
-    SetupStep? FailedStep,
-    string Message,
-    bool WasCancelled = false,
-    string? GameFileProblem = null);
+public sealed record InstallResult(bool Succeeded, SetupStep? FailedStep, string Message, bool WasCancelled = false);
 
 public sealed class InstallPipeline(
     ComponentManifest manifest,
@@ -114,14 +109,14 @@ public sealed class InstallPipeline(
     {
         log.Info($"setup {context.Step}: {message}");
         context.Fail(message);
-        return new InstallResult(false, context.Step, message, WasCancelled: true, context.GameFileProblem);
+        return new InstallResult(false, context.Step, message, WasCancelled: true);
     }
 
     private InstallResult Fail(Context context, string message, Exception? cause = null)
     {
         log.Error($"setup {context.Step}: {message}", cause);
         context.Fail(message);
-        return new InstallResult(false, context.Step, message, GameFileProblem: context.GameFileProblem);
+        return new InstallResult(false, context.Step, message);
     }
 
     private async Task<string> EnsureGameFilesAsync(Context context)
@@ -139,7 +134,8 @@ public sealed class InstallPipeline(
 
         var install = _detector.Detect(directory);
         GameProcesses.RequireClosed(install);
-        if (install.IsValid && !context.VerifyEverything)
+        var needsCheck = context.VerifyEverything || InstallReceipt.Read(directory)?.GameFileProblem is not null;
+        if (install.IsValid && !needsCheck)
         {
             return install.Summary;
         }
@@ -149,15 +145,15 @@ public sealed class InstallPipeline(
         {
             context.Enter(InstallActivity.CheckingGame, 0, 0.88);
             var report = await VerifyGameFilesAsync(context, directory).ConfigureAwait(false);
+            var damage = InstallReceipt.RecordGameFileCheck(directory, report);
             if (report is { IsIntact: true })
             {
                 return $"All {report.Checked} game files match Steam's file list.";
             }
 
-            context.GameFileProblem = Describe(report);
             reason = report is null
                 ? "Steam's file list is missing, so Steam has to check the game files."
-                : $"{context.GameFileProblem} Sign in to Steam to repair {(report.ProblemCount == 1 ? "it" : "them")}.";
+                : $"{damage} Sign in to Steam to repair {(report.ProblemCount == 1 ? "it" : "them")}.";
         }
 
         RequireRoom(directory, downloadsGame: true);
@@ -172,7 +168,7 @@ public sealed class InstallPipeline(
 
         context.Enter(InstallActivity.CheckingGame, 0.8, 0.88);
         var check = await VerifyGameFilesAsync(context, directory).ConfigureAwait(false);
-        context.GameFileProblem = check is { IsIntact: true } ? null : Describe(check);
+        InstallReceipt.RecordGameFileCheck(directory, check);
         if (check is not { IsIntact: true })
         {
             throw new LauncherException("Some downloaded game files do not match Steam's file list. Run the repair again.");
@@ -180,13 +176,6 @@ public sealed class InstallPipeline(
 
         return $"Build {manifest.Game.Label} is installed. All {check.Checked} files match Steam's file list.";
     }
-
-    private static string Describe(GameFileReport? report) => report?.ProblemCount switch
-    {
-        null => "The game files could not be checked.",
-        1 => "1 game file is missing or damaged.",
-        { } count => $"{count} game files are missing or damaged."
-    };
 
     private Task<GameFileReport?> VerifyGameFilesAsync(Context context, string directory)
     {
@@ -393,8 +382,6 @@ public sealed class InstallPipeline(
         public CancellationToken CancellationToken { get; } = cancellationToken;
 
         public SetupStep Step { get; set; }
-
-        public string? GameFileProblem { get; set; }
 
         public void Enter(InstallActivity activity, double start, double end) => _stage = (activity, start, end);
 

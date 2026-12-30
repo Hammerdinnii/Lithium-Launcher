@@ -136,6 +136,46 @@ public sealed class AppFlowTests(HeadlessApp app)
     });
 
     [Fact]
+    public Task KnownDamageIsRememberedUntilACheckFinishes() => app.RunAsync(async () =>
+    {
+        using var harness = new AppHarness(gameInstalled: true);
+        await harness.InstallAsync();
+        var (play, setup) = (harness.Main.Play, harness.Main.Setup);
+        var file = Path.Combine(harness.Workspace.GameDirectory, "SyntheticGame_Data", "level0");
+        var original = File.ReadAllBytes(file);
+        File.WriteAllText(file, "damaged");
+        var repair = setup.RepairCommand.ExecuteAsync(null);
+        await AppHarness.WaitForAsync(() => setup.SteamPrompt.IsAskingCredentials);
+        setup.SteamPrompt.Close();
+        await repair;
+
+        repair = setup.RepairCommand.ExecuteAsync(null);
+        setup.CancelCommand.Execute(null);
+        await repair;
+
+        Assert.True(setup.WasCancelled);
+        AssertDamageIsShown(play, setup);
+
+        var restarted = new MainWindowViewModel(harness.Services, harness.Shell);
+        await restarted.Setup.InspectAsync();
+
+        AssertDamageIsShown(restarted.Play, restarted.Setup);
+
+        File.WriteAllBytes(file, original);
+        await restarted.Setup.StartCommand.ExecuteAsync(null);
+        await setup.InspectAsync();
+
+        foreach (var finished in new[] { restarted.Setup, setup })
+        {
+            Assert.Null(finished.GameFileProblem);
+            Assert.Equal(SetupState.Completed, finished.Steps[0].State);
+        }
+
+        Assert.Equal("Everything is installed and verified.", restarted.Setup.Summary);
+        Assert.Equal("Files verified. Ready to go.", restarted.Play.Hint);
+    });
+
+    [Fact]
     public Task FastCrashShowsARecoveryBannerThatRepairs() => app.RunAsync(async () =>
     {
         using var harness = new AppHarness(gameInstalled: true);
@@ -440,4 +480,17 @@ public sealed class AppFlowTests(HeadlessApp app)
         Assert.True(harness.Main.Play.IsReady);
         Assert.True(File.Exists(Path.Combine(harness.Workspace.GameDirectory, "winhttp.dll")));
     });
+
+    private static void AssertDamageIsShown(PlayViewModel play, SetupViewModel setup)
+    {
+        foreach (var text in new[] { setup.Summary, play.Hint })
+        {
+            Assert.Contains("1 game file is missing or damaged", text, StringComparison.Ordinal);
+        }
+
+        Assert.True(setup.HasProblem);
+        Assert.True(play.HasProblem);
+        Assert.True(play.IsReady);
+        Assert.True(setup.Steps[0].NeedsAttention);
+    }
 }

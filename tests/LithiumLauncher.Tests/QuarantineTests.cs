@@ -1,6 +1,7 @@
 using FakeDepotDownloader;
 using LithiumLauncher.Core;
 using LithiumLauncher.Core.Components;
+using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Steam;
@@ -119,12 +120,36 @@ public sealed class QuarantineTests : IDisposable
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("""{"directory":null,"files":null}""")]
+    [InlineData("""{"damagedGameFiles":"many"}""")]
     public void DamagedReceiptIsIgnored(string content)
     {
         _workspace.Write("game/" + InstallReceipt.FileName, content);
 
         Assert.False(InstallReceipt.Read(_workspace.GameDirectory)?.Claims(_workspace.GameDirectory) ?? false);
         Assert.Empty(InstallReceipt.Read(_workspace.GameDirectory)?.Files ?? []);
+        Assert.Null(InstallReceipt.Read(_workspace.GameDirectory)?.GameFileProblem);
+    }
+
+    [Fact]
+    public void GameFileChecksAreRecordedNextToEverythingElse()
+    {
+        var folder = Path.Combine(_workspace.Root, "new-game");
+        InstallReceipt.ClaimNewFolder(folder);
+        InstallReceipt.RecordFiles(folder, ["winhttp.dll"]);
+
+        Assert.Equal("2 game files are missing or damaged.", InstallReceipt.RecordGameFileCheck(folder, new GameFileReport(9, ["a"], ["b"])));
+        Assert.Equal("The game files could not be checked.", InstallReceipt.RecordGameFileCheck(folder, null));
+        Assert.Equal("1 game file is missing or damaged.", InstallReceipt.RecordGameFileCheck(folder, new GameFileReport(9, [], ["b"])));
+
+        InstallReceipt.RecordFiles(folder, ["winhttp.dll", "version.dll"]);
+        var receipt = InstallReceipt.Read(folder)!;
+        Assert.Equal("1 game file is missing or damaged.", receipt.GameFileProblem);
+        Assert.Equal(["version.dll", "winhttp.dll"], receipt.Files);
+        Assert.True(receipt.Claims(folder));
+
+        Assert.Null(InstallReceipt.RecordGameFileCheck(folder, new GameFileReport(9, [], [])));
+        Assert.Null(InstallReceipt.Read(folder)!.GameFileProblem);
+        Assert.True(InstallReceipt.Read(folder)!.Claims(folder));
     }
 
     public void Dispose() => _workspace.Dispose();

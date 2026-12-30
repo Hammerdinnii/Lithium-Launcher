@@ -190,6 +190,25 @@ public sealed class InstallPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task KnownDamageIsCheckedAgainWithoutAskingForIt()
+    {
+        await RunAsync(Config);
+        var file = Path.Combine(_workspace.GameDirectory, "SyntheticGame_Data", "level0");
+        var original = File.ReadAllBytes(file);
+        File.WriteAllText(file, "damaged");
+        _steam = new StubSteam("player_one", "wrong-password-1");
+        Assert.False((await RunAsync(Config, verifyEverything: true)).Succeeded);
+
+        Assert.False((await RunAsync(Config)).Succeeded);
+        Assert.Equal(2, _steam.CredentialReasons.Count);
+
+        File.WriteAllBytes(file, original);
+        Assert.True((await RunAsync(Config)).Succeeded);
+        Assert.Equal(2, _steam.CredentialReasons.Count);
+        Assert.Null((await Inspector().InspectAsync(Config)).GameFileProblem);
+    }
+
+    [Fact]
     public async Task FullDiskIsReportedBeforeSteamIsAsked()
     {
         _storage.FreeBytes = 3 * InstallPreflight.Gigabyte;
