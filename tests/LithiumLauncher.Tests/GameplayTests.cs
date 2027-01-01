@@ -65,7 +65,13 @@ public sealed class GameplayTests
     [InlineData("null", null)]
     [InlineData("5", null)]
     [InlineData("""{"roomId":38}""", null)]
-    [InlineData("""{"activity":"soccer","title":"Soccer","multiplier":2,"startsAt":"2026-12-28T00:00:00.000Z","endsAt":"2027-01-04T00:00:00.000Z","isOverride":false,"rooms":[{"roomId":17,"roomName":"Soccer"}]}""", "Soccer")]
+    [InlineData("""{"activity":"soccer","title":"Soccer","multiplier":2,"startsAt":"2026-12-28T00:00:00.000Z","endsAt":"2027-01-04T00:00:00.000Z","isOverride":false,"rooms":[{"roomId":17,"roomName":"Soccer"}]}""", "Soccer 2×")]
+    [InlineData("""{"title":"Soccer","multiplier":1.5}""", "Soccer 1.5×")]
+    [InlineData("""{"title":"Soccer","multiplier":1}""", "Soccer")]
+    [InlineData("""{"title":"Soccer","multiplier":-2}""", "Soccer")]
+    [InlineData("""{"title":"Soccer","multiplier":1e300}""", "Soccer")]
+    [InlineData("""{"title":"Soccer","multiplier":"2"}""", "Soccer")]
+    [InlineData("""{"multiplier":2}""", null)]
     public void NewFieldsAreOptional(string spotlight, string? expected) =>
         Assert.Equal(expected, Parse($$"""{"schemaVersion":1,"spotlight":{{spotlight}},"somethingNew":{"a":[1]} }""").Spotlight);
 

@@ -142,6 +142,14 @@ Client v1.1, on the branch `feat/gameplay-leap-v1.1`.
 - [`docs/GAMEPLAY_HOOKS_DISCOVERY.md`](docs/GAMEPLAY_HOOKS_DISCOVERY.md) lists what this game build expects from the reward addresses.
 - 784 tests.
 
+## Milestone 14
+
+Client v1.1.1.
+
+- The Weekly Spotlight shows its multiplier, such as "Soccer 2×", on the Live card and in the overlay.
+- The Live card links to `/www/terms` and `/www/privacy`.
+- 791 tests.
+
 ## Not tested yet
 
 - VR with a headset.

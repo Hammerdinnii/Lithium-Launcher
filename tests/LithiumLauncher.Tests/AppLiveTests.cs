@@ -32,6 +32,26 @@ public sealed class AppLiveTests(HeadlessApp app)
         Assert.Equal($"{Server}/www/leaderboards", harness.Shell.Opened?.ToString());
         live.CreateAccountCommand.Execute(null);
         Assert.Equal($"{Server}/register", harness.Shell.Opened?.ToString());
+        live.OpenTermsCommand.Execute(null);
+        Assert.Equal($"{Server}/www/terms", harness.Shell.Opened?.ToString());
+        live.OpenPrivacyCommand.Execute(null);
+        Assert.Equal($"{Server}/www/privacy", harness.Shell.Opened?.ToString());
+    });
+
+    [Fact]
+    public Task TheSpotlightShowsItsMultiplier() => app.RunAsync(async () =>
+    {
+        using var harness = AppHarness.ForPlayer(AppHarness.ReadyConfig);
+        harness.Http.Json(GameplayUrl, GameplayTests.LiveConfig.Replace(
+            "\"schemaVersion\": 1,",
+            """ "schemaVersion": 1, "spotlight": { "activity": "soccer", "title": "Soccer", "multiplier": 2 },""",
+            StringComparison.Ordinal));
+        await harness.StartAsync();
+
+        Assert.Contains("Spotlight: Soccer 2×", harness.VisibleText, StringComparison.Ordinal);
+        Assert.Contains("Terms", harness.VisibleText, StringComparison.Ordinal);
+        Assert.Contains("Privacy", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("play-live-spotlight");
     });
 
     [Fact]

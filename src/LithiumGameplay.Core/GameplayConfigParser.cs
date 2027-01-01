@@ -10,6 +10,7 @@ public static class GameplayConfigParser
     private const int MaxTitle = 120;
     private const int MaxText = 400;
     private const int MaxUrl = 500;
+    private const int MaxMultiplier = 100;
 
     private static readonly JsonDocumentOptions Options = new() { MaxDepth = 32 };
 
@@ -114,9 +115,15 @@ public static class GameplayConfigParser
         ? new NewsPost(title, ReadText(element, "summary", MaxText), ReadText(element, "moreInfoUrl", MaxUrl))
         : null;
 
-    private static string? ReadSpotlight(JsonElement root) =>
-        ReadText(root, "spotlight", MaxTitle)
-        ?? new[] { "title", "roomName", "name" }.Select(name => ReadText(Get(root, "spotlight"), name, MaxTitle)).FirstOrDefault(text => text is not null);
+    private static string? ReadSpotlight(JsonElement root)
+    {
+        var spotlight = Get(root, "spotlight");
+        var title = ReadText(root, "spotlight", MaxTitle)
+            ?? new[] { "title", "roomName", "name" }.Select(name => ReadText(spotlight, name, MaxTitle)).FirstOrDefault(text => text is not null);
+        return title is not null && ReadNumber(spotlight, "multiplier") is > 1 and <= MaxMultiplier and { } multiplier
+            ? string.Create(CultureInfo.InvariantCulture, $"{title} {multiplier:0.##}×")
+            : title;
+    }
 
     private static T[] ReadList<T>(JsonElement? element, Func<JsonElement, T?> read)
         where T : class => element is { ValueKind: JsonValueKind.Array } values
