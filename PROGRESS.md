@@ -150,9 +150,20 @@ Client v1.1.1.
 - The Live card links to `/www/terms` and `/www/privacy`.
 - 791 tests.
 
+## Milestone 15
+
+Dark 2D menus. This is a prototype on the branch `feat/rrui-dark-mode`. It is not in a release.
+
+- `LithiumGameplay` gives the flat 2D menus dark colors. F7 or a click in the F8 overlay switches them, and the choice is saved.
+- The older 3D menus, pictures, and accent colors stay as they are.
+- [`docs/RRUI_DARK_MODE_DISCOVERY.md`](docs/RRUI_DARK_MODE_DISCOVERY.md) explains where the game keeps these colors.
+- It was tested in the game in Screen Mode on 20 menu pages. Switching off gave every checked element its exact color back.
+- 869 tests.
+
 ## Not tested yet
 
 - VR with a headset.
 - Typing a Steam Guard code with a real account. The real sign-in was approved on the phone.
 - The overlay with a headset. It is drawn on the PC window, so VR players are not expected to see it inside the headset.
 - A full match with the overlay open. It was tested in the dorm and in the Paintball lobby.
+- Dark menus with a headset, and the Maker Pen menu while holding the pen.

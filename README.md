@@ -69,7 +69,7 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created. If you chose your own folder and it also holds something else, such as another game, the launcher names it and deletes nothing. Mods and other files you put inside the game's own folders are deleted.
 
-**Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8.
+**Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off.
 
 **After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's logs on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
@@ -161,7 +161,7 @@ dotnet test --configuration Release
 | --- | --- |
 | `src/LithiumLauncher.Core` | Settings, downloads, verification, setup, launch, and diagnostics |
 | `src/LithiumLauncher.App` | The Avalonia desktop app |
-| `src/LithiumGameplay.Core` | The live info from the server, the timer, and the overlay text |
+| `src/LithiumGameplay.Core` | The live info from the server, the timer, the overlay text, and the dark menu colors |
 | `src/LithiumGameplay` | The game add-on. Not part of the solution, because it needs files from the installed game |
 | `tests` | Unit, redaction, setup, and window tests |
 | `manifests` | Pinned components and server defaults |

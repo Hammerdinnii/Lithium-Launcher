@@ -21,11 +21,16 @@
     <Reference Include="$(GameLibraries)/core/BepInEx.Core.dll" Private="false" />
     <Reference Include="$(GameLibraries)/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
     <Reference Include="$(GameLibraries)/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/Assembly-CSharp.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/RecRoom.RRUI.Core.Runtime.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/RecRoom.RRUI.Theme.Runtime.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/UnityEngine.IMGUIModule.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/UnityEngine.InputLegacyModule.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/UnityEngine.UI.dll" Private="false" />
   </ItemGroup>
   <Target Name="RequireGame" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(GameLibraries)/interop/UnityEngine.CoreModule.dll')" Text="Building this add-on needs an installed game that was started once. Set GameDirectory to its folder." />

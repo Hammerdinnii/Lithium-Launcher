@@ -22,11 +22,26 @@ public sealed class Plugin : BasePlugin
             var feed = StartFeed();
             Hud.Connect(settings, () => feed?.Current, Log);
             AddComponent<Hud>();
+            StartDarkMode(settings);
             Log.LogInfo($"Ready. Press {settings.ToggleKey} in the game to show the overlay.");
         }
         catch (Exception exception)
         {
             Log.LogWarning($"The overlay is off, because it could not start: {exception.Message}");
+        }
+    }
+
+    private void StartDarkMode(HudSettings settings)
+    {
+        try
+        {
+            DarkMode.Connect(settings.DarkMenus, settings.DarkKey, Log);
+            AddComponent<DarkMode>();
+            Log.LogInfo($"2D RRUI dark mode is {(settings.DarkMenus.Value ? "on" : "off")}. Press {settings.DarkKey} to switch it.");
+        }
+        catch (Exception exception)
+        {
+            Log.LogWarning($"Dark menus are not available, because they could not start: {exception.Message}");
         }
     }
 
@@ -58,10 +73,12 @@ internal sealed class HudSettings
         ToggleKey = ReadKey(config, "Show or hide the overlay", KeyCode.F8);
         TimerKey = ReadKey(config, "Start or stop the timer", KeyCode.F9);
         ResetKey = ReadKey(config, "Reset the timer", KeyCode.F10);
+        DarkKey = ReadKey(config, "Switch dark menus on or off", KeyCode.F7);
+        DarkMenus = config.Bind("Menus", "DarkMode2D", true, "Dark colors for the flat 2D menus. The older 3D menus never change.");
         ShowAtStart = config.Bind("Overlay", "Show at start", false).Value;
         Scale = config.Bind("Overlay", "Scale", 1f, new ConfigDescription("Size of the overlay.", new AcceptableValueRange<float>(0.5f, 3f))).Value;
         Top = config.Bind("Overlay", "Distance from the top", 0.26f, new ConfigDescription("Part of the screen height. The standard value keeps the game's own buttons free.", new AcceptableValueRange<float>(0f, 0.9f))).Value;
-        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString());
+        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString(), DarkKey.ToString());
     }
 
     public KeyCode ToggleKey { get; }
@@ -69,6 +86,10 @@ internal sealed class HudSettings
     public KeyCode TimerKey { get; }
 
     public KeyCode ResetKey { get; }
+
+    public KeyCode DarkKey { get; }
+
+    public ConfigEntry<bool> DarkMenus { get; }
 
     public bool ShowAtStart { get; }
 

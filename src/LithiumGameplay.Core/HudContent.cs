@@ -6,12 +6,13 @@ public enum HudTone
     Normal,
     Accent,
     Muted,
-    Clock
+    Clock,
+    Switch
 }
 
 public sealed record HudLine(string Text, HudTone Tone = HudTone.Normal);
 
-public sealed record HudKeys(string Toggle, string Timer, string Reset);
+public sealed record HudKeys(string Toggle, string Timer, string Reset, string Dark);
 
 public static class HudContent
 {
@@ -21,7 +22,7 @@ public static class HudContent
 
     public const string ExtremeNote = "Shown for information. This add-on does not change enemies.";
 
-    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, MatchTimer timer, HudKeys keys)
+    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, MatchTimer timer, HudKeys keys, bool hasDarkMenus)
     {
         var lines = new List<HudLine> { new("LithiumRR", HudTone.Heading) };
         if (config is null)
@@ -35,6 +36,7 @@ public static class HudContent
         }
 
         AddTimer(lines, config, room, timer);
+        lines.Add(new HudLine($"Dark menus: {(hasDarkMenus ? "on" : "off")}   ({keys.Dark} or click here)", HudTone.Switch));
         lines.Add(new HudLine($"{keys.Timer} start or stop   {keys.Reset} reset   {keys.Toggle} hide", HudTone.Muted));
         return lines;
     }
