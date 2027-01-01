@@ -152,13 +152,14 @@ Client v1.1.1.
 
 ## Milestone 15
 
-Dark 2D menus. This is a prototype on the branch `feat/rrui-dark-mode`. It is not in a release.
+Client v1.1.2 with dark 2D menus.
 
 - `LithiumGameplay` gives the flat 2D menus dark colors. F7 or a click in the F8 overlay switches them, and the choice is saved.
-- The older 3D menus, pictures, and accent colors stay as they are.
+- The older 3D menus, pictures, and accent buttons stay as they are.
+- Orange and red text is brighter on dark, and room and store cards light up under the mouse.
 - [`docs/RRUI_DARK_MODE_DISCOVERY.md`](docs/RRUI_DARK_MODE_DISCOVERY.md) explains where the game keeps these colors.
-- It was tested in the game in Screen Mode on 20 menu pages. Switching off gave every checked element its exact color back.
-- 869 tests.
+- It was tested in the game in Screen Mode on 20 menu pages. Switching off gave every checked element its exact color and text style back.
+- 910 tests.
 
 ## Not tested yet
 
