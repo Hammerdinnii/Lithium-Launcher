@@ -338,7 +338,7 @@ public sealed class GameplayTests
     {
         var config = new GameplayConfig { Headline = new NewsPost(headline, null, null) };
 
-        var lines = HudContent.Build(config, null, Timer(), Keys, hasDarkMenus: true).Where(line => line.Tone == HudTone.Normal).ToArray();
+        var lines = HudContent.Build(config, null, Timer(), Keys, hasMenuTheme: true).Where(line => line.Tone == HudTone.Normal).ToArray();
 
         Assert.Equal(rows, lines.Length);
         Assert.All(lines, line => Assert.InRange(line.Text.Length, 1, 46));
@@ -350,7 +350,7 @@ public sealed class GameplayTests
         const string description = "Equal teams, a fixed clock and a rating on the line.";
         var config = new GameplayConfig { Mutators = [new Mutator("ranked-paintball", "Ranked Paintball", description, 10, null, MutatorKind.Ranked, true, new Dictionary<string, MutatorParameter>())] };
 
-        var lines = HudContent.Build(config, CurrentRoom.Create("10", "Paintball"), Timer(), Keys, hasDarkMenus: true);
+        var lines = HudContent.Build(config, CurrentRoom.Create("10", "Paintball"), Timer(), Keys, hasMenuTheme: true);
 
         Assert.Contains(new HudLine(description, HudTone.Muted), lines);
     }
@@ -391,8 +391,8 @@ public sealed class GameplayTests
     private static GameplayConfig Parse(string json) => GameplayConfigParser.Parse(Encoding.UTF8.GetBytes(json));
 
     [Theory]
-    [InlineData(true, "Dark menus: on   (F7 or click here)")]
-    [InlineData(false, "Dark menus: off   (F7 or click here)")]
+    [InlineData(true, "Menu theme: on   (F7 or click here)")]
+    [InlineData(false, "Menu theme: off   (F7 or click here)")]
     public void OverlayHasASwitchForDarkMenus(bool isOn, string expected)
     {
         var line = Assert.Single(HudContent.Build(null, null, Timer(), Keys, isOn), line => line.Tone == HudTone.Switch);
@@ -400,7 +400,7 @@ public sealed class GameplayTests
     }
 
     private static string Hud(GameplayConfig? config, CurrentRoom? room, MatchTimer timer) =>
-        string.Join('\n', HudContent.Build(config, room, timer, Keys, hasDarkMenus: true).Select(line => line.Text));
+        string.Join('\n', HudContent.Build(config, room, timer, Keys, hasMenuTheme: true).Select(line => line.Text));
 
     private MatchTimer Timer() => new(() => _now);
 

@@ -161,10 +161,20 @@ Client v1.1.2 with dark 2D menus.
 - It was tested in the game in Screen Mode on 20 menu pages. Switching off gave every checked element its exact color and text style back.
 - 910 tests.
 
+## Milestone 16
+
+Menu themes, on the branch `feat/watch-misc-themes`. Not released yet.
+
+- The watch has a new section "Lithium UI Theme" under **Settings > Misc**: a switch, the modes Dark, Solid, and Gradient, nine presets, two colors, and the gradient direction. No keyboard is needed.
+- F7, the F8 overlay, and the switch in the watch always show the same state.
+- Text stays readable on every color. Lithium Dark keeps the colors of v1.1.2.
+- It was tested in the game in Screen Mode. After 36 theme changes on six pages, switching off gave every checked element its exact color and text style back.
+- 1,051 tests.
+
 ## Not tested yet
 
 - VR with a headset.
 - Typing a Steam Guard code with a real account. The real sign-in was approved on the phone.
 - The overlay with a headset. It is drawn on the PC window, so VR players are not expected to see it inside the headset.
 - A full match with the overlay open. It was tested in the dorm and in the Paintball lobby.
-- Dark menus with a headset, and the Maker Pen menu while holding the pen.
+- Menu themes and their controls with a headset, and the Maker Pen menu while holding the pen.

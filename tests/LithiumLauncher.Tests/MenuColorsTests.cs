@@ -2,8 +2,9 @@ using LithiumGameplay;
 
 namespace LithiumLauncher.Tests;
 
-public sealed class DarkThemeTests
+public sealed class MenuColorsTests
 {
+    private static readonly MenuColors DarkTheme = MenuColors.Dark;
     private static readonly ThemeColor Clear = ThemeColor.White with { Alpha = 0f };
 
     [Theory]
@@ -120,13 +121,13 @@ public sealed class DarkThemeTests
 
         foreach (var surface in new[] { DarkTheme.Panel, DarkTheme.Card, DarkTheme.Raised })
         {
-            Assert.True(after.ContrastWith(surface) >= DarkTheme.WarmTextContrast);
+            Assert.True(after.ContrastWith(surface) >= MenuColors.WarmTextContrast);
             Assert.True(after.ContrastWith(surface) > before.ContrastWith(surface));
         }
 
         Assert.Equal(before.Hue, after.Hue, 1f);
         Assert.InRange(after.Saturation, 0.5f, 1f);
-        Assert.InRange(after.ContrastWith(DarkTheme.Raised), DarkTheme.WarmTextContrast, DarkTheme.WarmTextContrast + 0.05);
+        Assert.InRange(after.ContrastWith(DarkTheme.Raised), MenuColors.WarmTextContrast, MenuColors.WarmTextContrast + 0.05);
         Assert.Equal(alpha, after.Alpha);
         Assert.Equal(after, DarkTheme.Text(after));
     }
@@ -184,12 +185,12 @@ public sealed class DarkThemeTests
     [Fact]
     public void OnlyLightPageGradientsCountAsHardCodedPages()
     {
-        Assert.True(DarkTheme.IsPageGradient(new[] { Hex("EEB275"), Hex("F5D2B8"), Hex("F9F3EF") }));
-        Assert.False(DarkTheme.IsPageGradient(new[] { Hex("FF7F4D"), Hex("E99E4B") }));
-        Assert.False(DarkTheme.IsPageGradient(new[] { ThemeColor.White, ThemeColor.White }));
-        Assert.False(DarkTheme.IsPageGradient(new[] { Hex("000000"), Hex("F9F3EF") }));
-        Assert.False(DarkTheme.IsPageGradient(new[] { Hex("22252E"), Hex("16181D") }));
-        Assert.False(DarkTheme.IsPageGradient(new[] { Hex("F9F3EF") }));
+        Assert.True(MenuColors.IsPageGradient(new[] { Hex("EEB275"), Hex("F5D2B8"), Hex("F9F3EF") }));
+        Assert.False(MenuColors.IsPageGradient(new[] { Hex("FF7F4D"), Hex("E99E4B") }));
+        Assert.False(MenuColors.IsPageGradient(new[] { ThemeColor.White, ThemeColor.White }));
+        Assert.False(MenuColors.IsPageGradient(new[] { Hex("000000"), Hex("F9F3EF") }));
+        Assert.False(MenuColors.IsPageGradient(new[] { Hex("22252E"), Hex("16181D") }));
+        Assert.False(MenuColors.IsPageGradient(new[] { Hex("F9F3EF") }));
     }
 
     [Theory]
@@ -269,7 +270,7 @@ public sealed class DarkThemeTests
         {
             var (resting, lit) = (Over(page, dark.Surface, rest), Over(page, dark.Surface, hover));
             Assert.True(lit.Luminance > resting.Luminance);
-            Assert.True(rest > 0f || lit.ContrastWith(resting) >= DarkTheme.HoverContrast);
+            Assert.True(rest > 0f || lit.ContrastWith(resting) >= MenuColors.HoverContrast);
             Assert.True(lit.ContrastWith(page) > Over(page, card.Surface, hover).ContrastWith(page));
             Assert.True(DarkTheme.MainText.ContrastWith(lit) >= 4.5);
         }
@@ -447,23 +448,23 @@ public sealed class DarkThemeTests
     {
         var (gold, dark, light) = (Hex("DB9100"), DarkTheme.MainText, Hex("393939"));
         var ledger = new ColorLedger();
-        Assert.Equal(gold, ledger.Switch(1, isDark: true, gold, dark, isOwnText: true));
+        Assert.Equal(gold, ledger.Switch(1, DarkTheme, gold, dark, isOwnText: true));
         Assert.Equal(0, ledger.Count);
-        Assert.Equal(gold, ledger.Switch(1, isDark: false, gold, light, isOwnText: true));
+        Assert.Equal(gold, ledger.Switch(1, null, gold, light, isOwnText: true));
 
         var brown = Hex("B33600");
-        var lifted = ledger.Switch(2, isDark: true, brown, dark, isOwnText: true);
+        var lifted = ledger.Switch(2, DarkTheme, brown, dark, isOwnText: true);
         Assert.Equal(DarkTheme.Text(brown), lifted);
-        Assert.Equal(brown, ledger.Switch(2, isDark: false, lifted, light, isOwnText: true));
+        Assert.Equal(brown, ledger.Switch(2, null, lifted, light, isOwnText: true));
     }
 
     [Fact]
     public void ThePaletteDecidesAboutEverythingElse()
     {
         var ledger = new ColorLedger();
-        Assert.Equal(DarkTheme.Panel, ledger.Switch(1, isDark: true, Hex("F9F3EF"), DarkTheme.Panel, isOwnText: false));
-        Assert.Equal(Hex("F9F3EF"), ledger.Switch(1, isDark: false, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
-        Assert.Equal(ThemeColor.White, ledger.Switch(2, isDark: false, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
+        Assert.Equal(DarkTheme.Panel, ledger.Switch(1, DarkTheme, Hex("F9F3EF"), DarkTheme.Panel, isOwnText: false));
+        Assert.Equal(Hex("F9F3EF"), ledger.Switch(1, null, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
+        Assert.Equal(ThemeColor.White, ledger.Switch(2, null, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
     }
 
     [Fact]
@@ -527,8 +528,8 @@ public sealed class DarkThemeTests
         var (rest, hover, pressed) = (control.Surface.Times(control.SurfaceTints[0]), control.Surface.Times(control.SurfaceTints[1]), control.Surface.Times(control.SurfaceTints[2]));
         Assert.True(hover.Luminance > rest.Luminance);
         Assert.True(pressed.Luminance > hover.Luminance);
-        Assert.InRange(hover.ContrastWith(rest), DarkTheme.HoverContrast, DarkTheme.HoverContrast + 0.25);
-        Assert.True(pressed.ContrastWith(rest) >= DarkTheme.PressedContrast);
+        Assert.InRange(hover.ContrastWith(rest), MenuColors.HoverContrast, MenuColors.HoverContrast + 0.25);
+        Assert.True(pressed.ContrastWith(rest) >= MenuColors.PressedContrast);
     }
 
     private static ThemeColor[] Plain() => new[] { ThemeColor.White, ThemeColor.White with { Alpha = 0.4f } };

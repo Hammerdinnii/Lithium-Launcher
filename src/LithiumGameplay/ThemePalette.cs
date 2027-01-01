@@ -6,21 +6,21 @@ using ThemeButton = RRUI.Theme.ButtonPalette;
 
 namespace LithiumGameplay;
 
-internal static class DarkPalette
+internal static class ThemePalette
 {
-    public static (Palette Palette, int Changed, int Kept) Create(Palette light)
+    public static (Palette Palette, int Changed, int Kept) Create(Palette light, MenuColors theme)
     {
-        var dark = Object.Instantiate(light.Cast<Object>()).Cast<Palette>();
-        dark.name = "Palette_LithiumDark";
-        dark.hideFlags = HideFlags.HideAndDontSave;
+        var copy = Object.Instantiate(light.Cast<Object>()).Cast<Palette>();
+        copy.name = "Palette_Lithium";
+        copy.hideFlags = HideFlags.HideAndDontSave;
         var (changed, kept) = (0, 0);
 
-        foreach (var item in dark.backgroundColorPalettes)
+        foreach (var item in copy.backgroundColorPalettes)
         {
             var role = item.backgroundColorPaletteType.ToString();
             var before = From(item.color);
             var keys = From(item.gradient);
-            var (after, gradient) = DarkTheme.Background(role, before, keys);
+            var (after, gradient) = theme.Background(role, before, keys);
             if (!gradient.SequenceEqual(keys))
             {
                 item.gradient.colorKeys = To(gradient, item.gradient.colorKeys);
@@ -30,73 +30,73 @@ internal static class DarkPalette
             Count(before != after || !gradient.SequenceEqual(keys));
         }
 
-        foreach (var item in dark.foregroundColorPalettes)
+        foreach (var item in copy.foregroundColorPalettes)
         {
             var before = From(item.color);
-            var after = DarkTheme.Text(before);
+            var after = theme.Text(before);
             item.color = To(after);
             Count(before != after);
         }
 
-        foreach (var item in dark.tilerPaletteItems)
+        foreach (var item in copy.tilerPaletteItems)
         {
             var before = (Tint: From(item.tilerPalette.tintColor), Background: From(item.tilerPalette.backgroundColor));
-            var after = DarkTheme.Pattern(item.tilerPaletteType.ToString(), before.Tint, before.Background);
+            var after = theme.Pattern(item.tilerPaletteType.ToString(), before.Tint, before.Background);
             (item.tilerPalette.tintColor, item.tilerPalette.backgroundColor) = (To(after.Tint), To(after.Background));
             Count(before != after);
         }
 
-        foreach (var item in dark.buttonPalettes)
+        foreach (var item in copy.buttonPalettes)
         {
             Restyle(item.buttonPalette);
         }
 
-        foreach (var item in dark.togglePalettes)
+        foreach (var item in copy.togglePalettes)
         {
             Restyle(item.togglePalette.inactiveButtonPalette);
             Restyle(item.togglePalette.activeButtonPalette);
         }
 
-        foreach (var item in dark.makerPenToolPalettes)
+        foreach (var item in copy.makerPenToolPalettes)
         {
             Restyle(item.makerPenToolPalette.buttonPalette);
         }
 
-        foreach (var item in dark.inputFieldPalettes)
+        foreach (var item in copy.inputFieldPalettes)
         {
             var colors = item.inputFieldPalette;
             var before = new FieldColors(From(colors.backgroundColor), From(colors.foregroundColor), From(colors.placeholderColor));
-            var after = DarkTheme.Field(before);
+            var after = theme.Field(before);
             (colors.backgroundColor, colors.foregroundColor, colors.placeholderColor) = (To(after.Surface), To(after.Text), To(after.Hint));
             Count(before != after);
         }
 
-        foreach (var item in dark.dropdownPalettes)
+        foreach (var item in copy.dropdownPalettes)
         {
             var colors = item.dropdownPalette;
             var before = new FieldColors(From(colors.backgroundColor), From(colors.foregroundColor), From(colors.foregroundColor));
-            var after = DarkTheme.Field(before);
+            var after = theme.Field(before);
             (colors.backgroundColor, colors.foregroundColor) = (To(after.Surface), To(after.Text));
             Count(before != after);
         }
 
-        foreach (var item in dark.sliderPalettes)
+        foreach (var item in copy.sliderPalettes)
         {
             var colors = item.sliderPalette;
             var line = new[] { From(colors.sliderColor) };
             var before = new ControlColors(From(colors.handleColor), From(colors.colorBlock), From(colors.textColor), line);
-            var after = DarkTheme.Slider(before);
+            var after = theme.Slider(before);
             if (after != before)
             {
                 colors.colorBlock = To(after.SurfaceTints, colors.colorBlock);
                 colors.textColor = To(after.Content);
-                colors.sliderColor = To(DarkTheme.Text(line[0]));
+                colors.sliderColor = To(theme.Text(line[0]));
             }
 
             Count(before != after);
         }
 
-        return (dark, changed, kept);
+        return (copy, changed, kept);
 
         void Count(bool isChanged)
         {
@@ -117,8 +117,8 @@ internal static class DarkPalette
                 From(button.backgroundTints),
                 From(button.foregroundColor),
                 From(button.foregroundTints),
-                DarkTheme.IsColored(From(button.backgroundGradients.normalGradient)));
-            var after = DarkTheme.Control(before);
+                MenuColors.IsColored(From(button.backgroundGradients.normalGradient)));
+            var after = theme.Control(before);
             if (after != before)
             {
                 button.backgroundColor = To(after.Surface);

@@ -24,6 +24,7 @@
     <Reference Include="$(GameLibraries)/interop/Assembly-CSharp.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/Il2Cppmscorlib.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/RecRoom.RRUI.Core.Runtime.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/RecRoom.RRUI.Data.Runtime.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/RecRoom.RRUI.Theme.Runtime.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="$(GameLibraries)/interop/UnityEngine.CoreModule.dll" Private="false" />

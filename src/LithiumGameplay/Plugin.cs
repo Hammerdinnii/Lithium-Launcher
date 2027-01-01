@@ -22,7 +22,7 @@ public sealed class Plugin : BasePlugin
             var feed = StartFeed();
             Hud.Connect(settings, () => feed?.Current, Log);
             AddComponent<Hud>();
-            StartDarkMode(settings);
+            StartMenuTheme(settings);
             Log.LogInfo($"Ready. Press {settings.ToggleKey} in the game to show the overlay.");
         }
         catch (Exception exception)
@@ -31,17 +31,18 @@ public sealed class Plugin : BasePlugin
         }
     }
 
-    private void StartDarkMode(HudSettings settings)
+    private void StartMenuTheme(HudSettings settings)
     {
         try
         {
-            DarkMode.Connect(settings.DarkMenus, settings.DarkKey, Log);
-            AddComponent<DarkMode>();
-            Log.LogInfo($"2D RRUI dark mode is {(settings.DarkMenus.Value ? "on" : "off")}. Press {settings.DarkKey} to switch it.");
+            var theme = new ThemeSettings(Config, Log);
+            MenuTheme.Connect(theme, settings.ThemeKey, Log);
+            AddComponent<MenuTheme>();
+            Log.LogInfo($"2D menu theme is {(theme.IsOn ? "on" : "off")}, {ThemePresets.NameOf(theme.Choice)}. Press {settings.ThemeKey} to switch it, or use Settings > Misc in the watch.");
         }
         catch (Exception exception)
         {
-            Log.LogWarning($"Dark menus are not available, because they could not start: {exception.Message}");
+            Log.LogWarning($"The menu theme is not available, because it could not start: {exception.Message}");
         }
     }
 
@@ -73,12 +74,11 @@ internal sealed class HudSettings
         ToggleKey = ReadKey(config, "Show or hide the overlay", KeyCode.F8);
         TimerKey = ReadKey(config, "Start or stop the timer", KeyCode.F9);
         ResetKey = ReadKey(config, "Reset the timer", KeyCode.F10);
-        DarkKey = ReadKey(config, "Switch dark menus on or off", KeyCode.F7);
-        DarkMenus = config.Bind("Menus", "DarkMode2D", true, "Dark colors for the flat 2D menus. The older 3D menus never change.");
+        ThemeKey = ReadKey(config, "Switch dark menus on or off", KeyCode.F7);
         ShowAtStart = config.Bind("Overlay", "Show at start", false).Value;
         Scale = config.Bind("Overlay", "Scale", 1f, new ConfigDescription("Size of the overlay.", new AcceptableValueRange<float>(0.5f, 3f))).Value;
         Top = config.Bind("Overlay", "Distance from the top", 0.26f, new ConfigDescription("Part of the screen height. The standard value keeps the game's own buttons free.", new AcceptableValueRange<float>(0f, 0.9f))).Value;
-        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString(), DarkKey.ToString());
+        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString(), ThemeKey.ToString());
     }
 
     public KeyCode ToggleKey { get; }
@@ -87,9 +87,7 @@ internal sealed class HudSettings
 
     public KeyCode ResetKey { get; }
 
-    public KeyCode DarkKey { get; }
-
-    public ConfigEntry<bool> DarkMenus { get; }
+    public KeyCode ThemeKey { get; }
 
     public bool ShowAtStart { get; }
 

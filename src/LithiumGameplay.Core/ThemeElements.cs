@@ -24,7 +24,7 @@ public static class ThemeElements
         facts.IsInsideLegacyButton || !facts.IsInsideMenuRoot ? ElementKind.Legacy3D
         : facts.IsPicture ? ElementKind.Picture
         : facts.IsMask ? ElementKind.Mask
-        : facts.Alpha <= DarkTheme.InvisibleAlpha ? ElementKind.Invisible
+        : facts.Alpha <= MenuColors.InvisibleAlpha ? ElementKind.Invisible
         : facts.HasThemePart ? ElementKind.Themed
         : ElementKind.Unthemed;
 }

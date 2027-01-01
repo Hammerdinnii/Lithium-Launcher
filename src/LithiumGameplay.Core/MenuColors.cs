@@ -9,7 +9,7 @@ public sealed record ControlColors(
 
 public sealed record FieldColors(ThemeColor Surface, ThemeColor Text, ThemeColor Hint);
 
-public static class DarkTheme
+public sealed class MenuColors
 {
     public const float SurfaceMaxSaturation = 0.14f;
     public const float SurfaceMinValue = 0.72f;
@@ -19,9 +19,11 @@ public static class DarkTheme
     public const float WarmMinSaturation = 0.35f;
     public const float WarmMaxHue = 45f;
     public const float WarmMinHue = 345f;
+    public const float WarmMinValue = 0.35f;
     public const double WarmTextContrast = 4.5;
     public const double HoverContrast = 1.6;
     public const double PressedContrast = 2.1;
+    public const double HoverTextContrast = 3.5;
 
     private const float PanelMinValue = 0.98f;
     private const float CardMinValue = 0.9f;
@@ -30,14 +32,50 @@ public static class DarkTheme
     private const float SolidAlpha = 0.5f;
     private const double MinContrast = 2.2;
 
-    public static readonly ThemeColor Panel = ThemeColor.FromHex("16181D");
-    public static readonly ThemeColor Card = ThemeColor.FromHex("22252E");
-    public static readonly ThemeColor Raised = ThemeColor.FromHex("323744");
-    public static readonly ThemeColor Pressed = ThemeColor.FromHex("464D60");
-    public static readonly ThemeColor Lifted = ThemeColor.FromHex("5A6379");
-    public static readonly ThemeColor Glow = ThemeColor.FromHex("7A8294");
-    public static readonly ThemeColor MainText = ThemeColor.FromHex("ECEFF4");
-    public static readonly ThemeColor MutedText = ThemeColor.FromHex("A8B0BE");
+    private static readonly double[] AccentContrasts = { WarmTextContrast, 4, 3.5, 3 };
+
+    public static readonly MenuColors Dark = new(ThemeTones.Dark, null);
+
+    private readonly ThemeTones _tones;
+    private readonly ThemeColor _closestToText;
+
+    private MenuColors(ThemeTones tones, GradientDirection? direction)
+    {
+        (_tones, Direction) = (tones, direction);
+        _closestToText = tones.ClosestToText;
+    }
+
+    public GradientDirection? Direction { get; }
+
+    public ThemeColor Start => _tones.Start;
+
+    public ThemeColor End => _tones.End;
+
+    public ThemeColor Panel => _tones.Panel;
+
+    public ThemeColor Card => _tones.Card;
+
+    public ThemeColor Raised => _tones.Raised;
+
+    public ThemeColor Pressed => _tones.Pressed;
+
+    public ThemeColor Lifted => _tones.Lifted;
+
+    public ThemeColor Glow => _tones.Glow;
+
+    public ThemeColor MainText => _tones.MainText;
+
+    public ThemeColor MutedText => _tones.MutedText;
+
+    public bool IsLight => _tones.IsLight;
+
+    public static MenuColors? For(ThemeChoice choice) => choice.Mode switch
+    {
+        ThemeMode.Dark => Dark,
+        ThemeMode.Solid => new MenuColors(ThemeTones.From(choice.ColorA, choice.ColorA), null),
+        ThemeMode.Gradient => new MenuColors(ThemeTones.From(choice.ColorA, choice.ColorB), choice.Direction),
+        _ => null
+    };
 
     public static bool IsLightSurface(ThemeColor color) =>
         color.Alpha > InvisibleAlpha && color.Saturation <= SurfaceMaxSaturation && color.Value >= SurfaceMinValue;
@@ -48,7 +86,7 @@ public static class DarkTheme
     public static bool IsWarmAccent(ThemeColor color) =>
         color.Alpha > InvisibleAlpha && color.Saturation >= WarmMinSaturation && color.Hue is <= WarmMaxHue or >= WarmMinHue;
 
-    public static ThemeColor Surface(ThemeColor color)
+    public ThemeColor Surface(ThemeColor color)
     {
         if (!IsLightSurface(color))
         {
@@ -62,7 +100,7 @@ public static class DarkTheme
         return dark with { Alpha = color.Alpha };
     }
 
-    public static ThemeColor Surface(string role, ThemeColor color)
+    public ThemeColor Surface(string role, ThemeColor color)
     {
         ThemeColor? dark = role switch
         {
@@ -78,7 +116,7 @@ public static class DarkTheme
 
     public static bool IsColored(IEnumerable<ThemeColor> gradient) => gradient.Any(key => key with { Alpha = 1f } != ThemeColor.White);
 
-    public static (ThemeColor Color, IReadOnlyList<ThemeColor> Gradient) Background(string role, ThemeColor color, IReadOnlyList<ThemeColor> gradient) => role switch
+    public (ThemeColor Color, IReadOnlyList<ThemeColor> Gradient) Background(string role, ThemeColor color, IReadOnlyList<ThemeColor> gradient) => role switch
     {
         "BackgroundAccent" => (color, PageGradient(gradient)),
         "HomeButtonBase" => (color, Shade(gradient, Pressed, Raised)),
@@ -88,19 +126,19 @@ public static class DarkTheme
     public static bool IsPageGradient(IReadOnlyList<ThemeColor> gradient) =>
         gradient.Count > 1 && IsLightSurface(gradient[^1]) && IsColored(gradient) && gradient.All(key => key.Value >= RaisedMinValue);
 
-    public static IReadOnlyList<ThemeColor> PageGradient(IReadOnlyList<ThemeColor> gradient) => Shade(gradient, Card, Panel);
+    public IReadOnlyList<ThemeColor> PageGradient(IReadOnlyList<ThemeColor> gradient) => Shade(gradient, Card, Panel);
 
-    public static (ThemeColor Tint, ThemeColor Background) Pattern(string role, ThemeColor tint, ThemeColor background) =>
+    public (ThemeColor Tint, ThemeColor Background) Pattern(string role, ThemeColor tint, ThemeColor background) =>
         (role is "HomePage" or "WinterWonderlandHome" or "DialogPage") && IsLightSurface(tint)
             ? (Raised with { Alpha = tint.Alpha }, Panel with { Alpha = background.Alpha })
             : (tint, background);
 
-    public static ThemeColor Text(ThemeColor color) =>
+    public ThemeColor Text(ThemeColor color) =>
         IsDarkText(color) ? (color.Value <= MainTextMaxValue ? MainText : MutedText) with { Alpha = color.Alpha }
-        : IsWarmAccent(color) ? color.BrightenedAgainst(Raised, WarmTextContrast)
+        : IsWarmAccent(color) ? Accent(color)
         : color;
 
-    public static ControlColors Slider(ControlColors slider)
+    public ControlColors Slider(ControlColors slider)
     {
         if (!IsLightSurface(slider.Surface))
         {
@@ -111,7 +149,7 @@ public static class DarkTheme
         return slider with { SurfaceTints = tints, Content = Text(slider.Content) };
     }
 
-    public static FieldColors Field(FieldColors field)
+    public FieldColors Field(FieldColors field)
     {
         var surface = Surface("InputField", field.Surface);
         var text = Text(field.Text);
@@ -120,7 +158,7 @@ public static class DarkTheme
             : new FieldColors(surface, text, Text(field.Hint));
     }
 
-    public static ControlColors Control(ControlColors control)
+    public ControlColors Control(ControlColors control)
     {
         if (control.SurfaceTints.Count == 0 || control.ContentTints.Count == 0)
         {
@@ -149,10 +187,30 @@ public static class DarkTheme
             : control with { Surface = surface, SurfaceTints = surfaceTints, Content = content, ContentTints = contentTints };
     }
 
+    private ThemeColor Accent(ThemeColor color)
+    {
+        var readable = AccentContrasts.Select(contrast => IsLight ? color.DarkenedAgainst(_closestToText, contrast) : color.BrightenedAgainst(_closestToText, contrast)).ToArray();
+        return readable.FirstOrDefault(HasClearHue, readable[^1]);
+
+        bool HasClearHue(ThemeColor accent) => accent.Saturation >= WarmMinSaturation && (!IsLight || accent.Value >= WarmMinValue);
+    }
+
+    private ThemeColor Clearer(ThemeColor state, ThemeColor rest, double contrast)
+    {
+        var (lighter, darker) = (state.BrightenedAgainst(rest, contrast), state.DarkenedAgainst(rest, contrast));
+        var (usual, other) = IsLight ? (darker, lighter) : (lighter, darker);
+        return this == Dark || IsReadable(MutedText, usual, HoverTextContrast) ? usual
+            : other.ContrastWith(rest) >= contrast && IsReadable(MutedText, other, HoverTextContrast) ? other
+            : IsReadable(MainText, usual, ThemeTones.TextContrast) || MainText.ContrastWith(other) < MainText.ContrastWith(usual) ? usual
+            : other;
+    }
+
+    private static bool IsReadable(ThemeColor text, ThemeColor surface, double contrast) => text.ContrastWith(surface) >= contrast;
+
     private static bool IsShade(ControlColors control) =>
         IsDarkText(control.Surface) && control.SurfaceTints[0].Alpha < SolidAlpha && control.SurfaceTints.Any(tint => tint.Alpha > control.SurfaceTints[0].Alpha);
 
-    private static (ThemeColor Surface, IReadOnlyList<ThemeColor> Tints) WithClearSteps(ControlColors control)
+    private (ThemeColor Surface, IReadOnlyList<ThemeColor> Tints) WithClearSteps(ControlColors control)
     {
         var (surface, tints) = Recolor(control.Surface, control.SurfaceTints, Surface);
         var states = tints.Select(tint => surface.Times(tint) with { Alpha = tint.Alpha }).ToArray();
@@ -166,7 +224,7 @@ public static class DarkTheme
         {
             if (state < states.Length - 1 && control.SurfaceTints[state] != control.SurfaceTints[0])
             {
-                states[state] = states[state].BrightenedAgainst(states[0], contrast);
+                states[state] = Clearer(states[state], states[0], contrast);
             }
         }
     }
