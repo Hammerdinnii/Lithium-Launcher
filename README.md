@@ -136,9 +136,10 @@ A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Pu
 
 ### Offer a game add-on
 
-1. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
-2. Upload that file to a GitHub release.
-3. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.
+1. Raise the version in `LithiumGameplay.csproj`, `Plugin.cs`, and `GameplayFeed.cs`, so that it matches the release and the server's list.
+2. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
+3. Upload that file to a GitHub release.
+4. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.
 
 Set `"enabled": false` or empty the list to take an add-on away from every player at their next launch.
 

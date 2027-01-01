@@ -144,9 +144,9 @@ Client v1.1, on the branch `feat/gameplay-leap-v1.1`.
 
 ## Milestone 14
 
-After v1.1.0, not released yet.
+Client v1.1.1.
 
-- The Weekly Spotlight shows its multiplier, such as "Soccer 2×", on the Live card and in the overlay. The overlay shows it once `LithiumGameplay` is built again on a PC with the game.
+- The Weekly Spotlight shows its multiplier, such as "Soccer 2×", on the Live card and in the overlay.
 - The Live card links to `/www/terms` and `/www/privacy`.
 - 791 tests.
 
