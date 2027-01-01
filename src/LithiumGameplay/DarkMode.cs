@@ -4,6 +4,7 @@ using BepInEx.Logging;
 using Il2CppInterop.Runtime.Attributes;
 using RRUI;
 using RRUI.Theme;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -128,29 +129,37 @@ public sealed class DarkMode : MonoBehaviour
         }
 
         var live = FindThemedGraphics();
+        var labels = live.Select(graphic => graphic.TryCast<TMP_Text>()).ToArray();
+        var styles = labels.Select(label => label is null ? default : StyleOf(label)).ToArray();
         var before = live.Select(graphic => DarkPalette.From(graphic.color)).ToArray();
+
+        ApplyPalette();
+        var hasOwnText = live.Select((graphic, index) => labels[index] is not null && !before[index].Matches(DarkPalette.From(graphic.color))).ToArray();
+
         themes._light = themes._dark = isOn ? _dark : _light;
-        ThemeSignal.HCHAKBIHMDB?.Invoke(ThemeSignal.IEAKFNMKJLP);
+        ApplyPalette();
         _isApplied = isOn;
 
         var restyled = 0;
         for (var index = 0; index < live.Count; index++)
         {
-            var (graphic, id, now) = (live[index], live[index].GetInstanceID(), DarkPalette.From(live[index].color));
-            if (isOn)
+            var (graphic, now) = (live[index], DarkPalette.From(live[index].color));
+            var color = _ledger.Switch(graphic.GetInstanceID(), isOn, before[index], now, hasOwnText[index]);
+            if (!color.Matches(now))
             {
-                _ledger.Record(id, before[index], now);
-            }
-            else if (_ledger.OriginalOf(id, before[index]) is { } original && !original.Matches(now))
-            {
-                graphic.color = DarkPalette.To(original);
+                graphic.color = DarkPalette.To(color);
                 restyled++;
+            }
+
+            if (labels[index] is { } label && StyleOf(label) != styles[index])
+            {
+                (label.fontStyle, label.characterSpacing, label.wordSpacing, label.lineSpacing) = styles[index];
             }
         }
 
         if (isOn)
         {
-            _log?.LogInfo($"Dark menus on: {_ledger.Count} of {live.Count} themed 2D elements changed color, in {clock.Elapsed.TotalMilliseconds:0} ms.");
+            _log?.LogInfo($"Dark menus on: {_ledger.Count} of {live.Count} themed 2D elements changed color ({restyled} set one by one), in {clock.Elapsed.TotalMilliseconds:0} ms.");
         }
         else
         {
@@ -161,6 +170,13 @@ public sealed class DarkMode : MonoBehaviour
 
         PlanSurvey();
     }
+
+    [HideFromIl2Cpp]
+    private static (FontStyles Style, float Characters, float Words, float Lines) StyleOf(TMP_Text label) =>
+        (label.fontStyle, label.characterSpacing, label.wordSpacing, label.lineSpacing);
+
+    [HideFromIl2Cpp]
+    private static void ApplyPalette() => ThemeSignal.HCHAKBIHMDB?.Invoke(ThemeSignal.IEAKFNMKJLP);
 
     [HideFromIl2Cpp]
     private void RestyleLooseGradients()

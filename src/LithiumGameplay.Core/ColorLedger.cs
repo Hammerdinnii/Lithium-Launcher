@@ -17,6 +17,18 @@ public sealed class ColorLedger
     public ThemeColor? OriginalOf(int instance, ThemeColor current) =>
         _entries.TryGetValue(instance, out var entry) && entry.Dark.Matches(current) ? entry.Original : null;
 
+    public ThemeColor Switch(int instance, bool isDark, ThemeColor before, ThemeColor fromPalette, bool isOwnText)
+    {
+        if (!isDark)
+        {
+            return OriginalOf(instance, before) ?? (isOwnText ? before : fromPalette);
+        }
+
+        var dark = isOwnText ? DarkTheme.Text(before) : fromPalette;
+        Record(instance, before, dark);
+        return dark;
+    }
+
     public int Prune(Func<int, bool> isAlive)
     {
         var gone = _entries.Keys.Where(instance => !isAlive(instance)).ToArray();

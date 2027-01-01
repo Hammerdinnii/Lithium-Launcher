@@ -16,6 +16,12 @@ public static class DarkTheme
     public const float TextMaxSaturation = 0.18f;
     public const float TextMaxValue = 0.55f;
     public const float InvisibleAlpha = 0.01f;
+    public const float WarmMinSaturation = 0.35f;
+    public const float WarmMaxHue = 45f;
+    public const float WarmMinHue = 345f;
+    public const double WarmTextContrast = 4.5;
+    public const double HoverContrast = 1.6;
+    public const double PressedContrast = 2.1;
 
     private const float PanelMinValue = 0.98f;
     private const float CardMinValue = 0.9f;
@@ -29,6 +35,7 @@ public static class DarkTheme
     public static readonly ThemeColor Raised = ThemeColor.FromHex("323744");
     public static readonly ThemeColor Pressed = ThemeColor.FromHex("464D60");
     public static readonly ThemeColor Lifted = ThemeColor.FromHex("5A6379");
+    public static readonly ThemeColor Glow = ThemeColor.FromHex("7A8294");
     public static readonly ThemeColor MainText = ThemeColor.FromHex("ECEFF4");
     public static readonly ThemeColor MutedText = ThemeColor.FromHex("A8B0BE");
 
@@ -37,6 +44,9 @@ public static class DarkTheme
 
     public static bool IsDarkText(ThemeColor color) =>
         color.Alpha > InvisibleAlpha && color.Saturation <= TextMaxSaturation && color.Value <= TextMaxValue;
+
+    public static bool IsWarmAccent(ThemeColor color) =>
+        color.Alpha > InvisibleAlpha && color.Saturation >= WarmMinSaturation && color.Hue is <= WarmMaxHue or >= WarmMinHue;
 
     public static ThemeColor Surface(ThemeColor color)
     {
@@ -86,7 +96,9 @@ public static class DarkTheme
             : (tint, background);
 
     public static ThemeColor Text(ThemeColor color) =>
-        IsDarkText(color) ? (color.Value <= MainTextMaxValue ? MainText : MutedText) with { Alpha = color.Alpha } : color;
+        IsDarkText(color) ? (color.Value <= MainTextMaxValue ? MainText : MutedText) with { Alpha = color.Alpha }
+        : IsWarmAccent(color) ? color.BrightenedAgainst(Raised, WarmTextContrast)
+        : color;
 
     public static ControlColors Slider(ControlColors slider)
     {
@@ -122,8 +134,8 @@ public static class DarkTheme
         }
 
         var before = control.Surface.Times(control.SurfaceTints[0]);
-        var (surface, surfaceTints) = IsLightSurface(before)
-            ? Recolor(control.Surface, control.SurfaceTints, Surface)
+        var (surface, surfaceTints) = IsLightSurface(before) ? WithClearSteps(control)
+            : IsShade(control) ? (Glow with { Alpha = control.Surface.Alpha }, control.SurfaceTints)
             : (control.Surface, control.SurfaceTints);
         var after = surface.Times(surfaceTints[0]);
         if (IsSolidAndKept(before, after))
@@ -137,6 +149,28 @@ public static class DarkTheme
             : control with { Surface = surface, SurfaceTints = surfaceTints, Content = content, ContentTints = contentTints };
     }
 
+    private static bool IsShade(ControlColors control) =>
+        IsDarkText(control.Surface) && control.SurfaceTints[0].Alpha < SolidAlpha && control.SurfaceTints.Any(tint => tint.Alpha > control.SurfaceTints[0].Alpha);
+
+    private static (ThemeColor Surface, IReadOnlyList<ThemeColor> Tints) WithClearSteps(ControlColors control)
+    {
+        var (surface, tints) = Recolor(control.Surface, control.SurfaceTints, Surface);
+        var states = tints.Select(tint => surface.Times(tint) with { Alpha = tint.Alpha }).ToArray();
+        Step(1, HoverContrast);
+        Step(2, PressedContrast);
+        return tints.Select(tint => surface.Times(tint) with { Alpha = tint.Alpha }).SequenceEqual(states)
+            ? (surface, tints)
+            : (ThemeColor.White with { Alpha = surface.Alpha }, states);
+
+        void Step(int state, double contrast)
+        {
+            if (state < states.Length - 1 && control.SurfaceTints[state] != control.SurfaceTints[0])
+            {
+                states[state] = states[state].BrightenedAgainst(states[0], contrast);
+            }
+        }
+    }
+
     private static IReadOnlyList<ThemeColor> Shade(IReadOnlyList<ThemeColor> keys, ThemeColor first, ThemeColor rest) =>
         keys.Select((key, index) => (index == 0 ? first : rest) with { Alpha = key.Alpha }).ToArray();
 
@@ -144,7 +178,7 @@ public static class DarkTheme
         before.Alpha >= SolidAlpha && before == after && (before.Value > TextMaxValue || before.Saturation > TextMaxSaturation);
 
     private static bool IsHardToRead(ThemeColor text, ThemeColor before, ThemeColor after) =>
-        before != after && text.Alpha > InvisibleAlpha && text.ContrastWith(after) < MinContrast;
+        before != after && after.Alpha >= SolidAlpha && text.Alpha > InvisibleAlpha && text.ContrastWith(after) < MinContrast;
 
     private static (ThemeColor Base, IReadOnlyList<ThemeColor> Tints) Recolor(
         ThemeColor color, IReadOnlyList<ThemeColor> tints, Func<ThemeColor, ThemeColor> recolor)

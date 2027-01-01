@@ -350,6 +350,8 @@ The add-on file is therefore not covered by GitHub's build proof. The SHA-256 in
 
 ## 41. Orange text keeps its color on dark
 
+Replaced by section 42.
+
 **Date / Task:** 2026-12-31, dark mode for the flat 2D menus.
 
 **Question:** Orange card titles and outlined buttons have less contrast on a dark page. Should they get a lighter orange?
@@ -361,3 +363,21 @@ Two cases are handled. A light button whose colored text would be unreadable on 
 **Rejected Alternative:** A lighter orange for `CardPrimary` and the `Secondary` button.
 
 **How to Revert / Tune:** `Text` and `MinContrast` in `src/LithiumGameplay.Core/DarkTheme.cs`.
+
+## 42. Brighter orange text and lit cards on dark
+
+**Date / Task:** 2027-01-01, client v1.1.2.
+
+**Question:** How much brighter should orange text and a card under the mouse be on a dark page?
+
+**Chosen Answer & Reasoning:** As bright as a fixed contrast needs, and no brighter.
+
+- **Warm text** (red to orange) gets brighter until its contrast is 4.5 on the lightest dark surface. Its hue stays the same. Text that is already bright enough does not change. Solid orange buttons and other accent surfaces stay as they are.
+- **Cards** have a see-through black layer under the mouse. On dark it made the card darker. The dark palette uses a light gray for it, so the card lights up. The game mixes colors in linear light, so this gray must be darker than it looks on paper. A lighter one made the orange title on a lit card hard to read.
+- **Light buttons that became dark** get a contrast of at least 1.6 under the mouse and 2.1 when pressed.
+
+Switching with a menu open also reset two things that the game sets itself: the gold of the rating stars and the capital letters in the bottom bar. The add-on now applies the palette in use once more before a switch. A text that changes then was colored by the game, and it keeps that color. Text style and spacing are put back as well.
+
+**Rejected Alternative:** One fixed orange for all warm text. Errors would no longer look red.
+
+**How to Revert / Tune:** `WarmTextContrast`, `HoverContrast`, `PressedContrast`, and `Glow` at the top of `src/LithiumGameplay.Core/DarkTheme.cs`.

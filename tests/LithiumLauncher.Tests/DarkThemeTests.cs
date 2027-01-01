@@ -59,7 +59,6 @@ public sealed class DarkThemeTests
         var color = Hex(accent);
         Assert.Equal(color, DarkTheme.Surface(color));
         Assert.Equal(color, DarkTheme.Surface("HighlightedAccent", color));
-        Assert.Equal(color, DarkTheme.Text(color));
         Assert.Equal((color, Clear), DarkTheme.Pattern("HomePage", color, Clear));
     }
 
@@ -93,10 +92,54 @@ public sealed class DarkThemeTests
     [InlineData("FFFFFF", 1f)]
     [InlineData("FFFFFF", 0.8f)]
     [InlineData("F1F1F1", 1f)]
-    [InlineData("D64100", 1f)]
     [InlineData("1C1831", 1f)]
+    [InlineData("0AA975", 1f)]
+    [InlineData("39D427", 1f)]
+    [InlineData("6F4184", 1f)]
+    [InlineData("FF7F4D", 1f)]
+    [InlineData("E99E4B", 1f)]
+    [InlineData("F9BF4D", 1f)]
+    [InlineData("B33600", 0.01f)]
     public void LightAndColoredTextStays(string hex, float alpha) =>
         Assert.Equal(Hex(hex, alpha), DarkTheme.Text(Hex(hex, alpha)));
+
+    [Theory]
+    [InlineData("B33600", 1f)]
+    [InlineData("D64100", 1f)]
+    [InlineData("D64100", 0.4f)]
+    [InlineData("F15A25", 1f)]
+    [InlineData("E06C21", 1f)]
+    [InlineData("D45427", 1f)]
+    [InlineData("B44A25", 1f)]
+    [InlineData("B1422B", 0.4f)]
+    [InlineData("B92B27", 1f)]
+    public void DarkWarmTextGetsBrighterAndKeepsItsHue(string hex, float alpha)
+    {
+        var before = Hex(hex, alpha);
+        var after = DarkTheme.Text(before);
+
+        foreach (var surface in new[] { DarkTheme.Panel, DarkTheme.Card, DarkTheme.Raised })
+        {
+            Assert.True(after.ContrastWith(surface) >= DarkTheme.WarmTextContrast);
+            Assert.True(after.ContrastWith(surface) > before.ContrastWith(surface));
+        }
+
+        Assert.Equal(before.Hue, after.Hue, 1f);
+        Assert.InRange(after.Saturation, 0.5f, 1f);
+        Assert.InRange(after.ContrastWith(DarkTheme.Raised), DarkTheme.WarmTextContrast, DarkTheme.WarmTextContrast + 0.05);
+        Assert.Equal(alpha, after.Alpha);
+        Assert.Equal(after, DarkTheme.Text(after));
+    }
+
+    [Theory]
+    [InlineData("FF0000", 0f)]
+    [InlineData("FFFF00", 60f)]
+    [InlineData("00FF00", 120f)]
+    [InlineData("0000FF", 240f)]
+    [InlineData("FF00FF", 300f)]
+    [InlineData("FF0040", 345f)]
+    [InlineData("808080", 0f)]
+    public void HuesAreRight(string hex, float hue) => Assert.Equal(hue, Hex(hex).Hue, 0.2f);
 
     [Fact]
     public void NewTextIsEasyToReadOnEveryDarkSurface()
@@ -174,8 +217,7 @@ public sealed class DarkThemeTests
 
         Assert.Equal(ThemeColor.White, dark.Surface);
         Assert.Equal(DarkTheme.Panel, dark.SurfaceTints[0]);
-        Assert.Equal(DarkTheme.Raised, dark.SurfaceTints[1]);
-        Assert.True(dark.SurfaceTints[2].Value > dark.SurfaceTints[1].Value);
+        AssertLightsUp(dark);
         Assert.Equal(DarkTheme.Panel with { Alpha = 0.4f }, dark.SurfaceTints[4]);
         Assert.Equal(DarkTheme.MutedText, dark.ContentTints[0]);
         Assert.Equal(ThemeColor.White, dark.ContentTints[2]);
@@ -183,13 +225,110 @@ public sealed class DarkThemeTests
     }
 
     [Fact]
-    public void AWhiteButtonWithOrangeTextKeepsItsOrange()
+    public void AWhiteButtonWithOrangeTextGetsABrighterOrange()
     {
         var button = Control("FFFFFF", Plain(), "F15A25", Plain());
         var dark = DarkTheme.Control(button);
         Assert.Equal(DarkTheme.Panel, dark.Surface);
-        Assert.Equal(button.Content, dark.Content);
+        Assert.Same(button.SurfaceTints, dark.SurfaceTints);
+        Assert.Equal(DarkTheme.Text(button.Content), dark.Content);
+        Assert.NotEqual(button.Content, dark.Content);
         Assert.Same(button.ContentTints, dark.ContentTints);
+    }
+
+    [Fact]
+    public void AnOutlinedOrangeButtonOnlyGetsBrighterText()
+    {
+        var button = Control("E06C21", States(0.15f, 0.3f, 0.45f), "D64100", Plain());
+        var dark = DarkTheme.Control(button);
+        Assert.Equal(button.Surface, dark.Surface);
+        Assert.Same(button.SurfaceTints, dark.SurfaceTints);
+
+        foreach (var (tint, page) in button.SurfaceTints.Take(2).SelectMany(tint => new[] { (tint, DarkTheme.Panel), (tint, DarkTheme.Card) }))
+        {
+            var background = Over(page, button.Surface, tint.Alpha);
+            Assert.True(dark.Content.ContrastWith(background) >= (tint.Alpha < 0.3f ? 3.5 : 2.7));
+            Assert.True(dark.Content.ContrastWith(background) > 1.5 * button.Content.ContrastWith(background));
+        }
+    }
+
+    [Theory]
+    [InlineData("000000", "000000", 0f, 0.3f, 0.4f)]
+    [InlineData("000000", "000000", 0.2f, 0.4f, 0.6f)]
+    [InlineData("555555", "393939", 0f, 0.3f, 0.3f)]
+    [InlineData("555555", "393939", 0.3f, 0.5f, 0.7f)]
+    public void ACardLightsUpUnderTheMouse(string shade, string content, float rest, float hover, float pressed)
+    {
+        var card = Control(shade, States(rest, hover, pressed), content, Plain());
+        var dark = DarkTheme.Control(card);
+        Assert.Equal(DarkTheme.Glow, dark.Surface);
+        Assert.Same(card.SurfaceTints, dark.SurfaceTints);
+        Assert.Equal(DarkTheme.MainText, dark.Content);
+
+        foreach (var page in new[] { DarkTheme.Panel, DarkTheme.Card })
+        {
+            var (resting, lit) = (Over(page, dark.Surface, rest), Over(page, dark.Surface, hover));
+            Assert.True(lit.Luminance > resting.Luminance);
+            Assert.True(rest > 0f || lit.ContrastWith(resting) >= DarkTheme.HoverContrast);
+            Assert.True(lit.ContrastWith(page) > Over(page, card.Surface, hover).ContrastWith(page));
+            Assert.True(DarkTheme.MainText.ContrastWith(lit) >= 4.5);
+        }
+    }
+
+    [Fact]
+    public void ACardTitleStaysReadableWhileTheCardIsLit()
+    {
+        var title = DarkTheme.Text(Hex("B33600"));
+        foreach (var page in new[] { DarkTheme.Panel, DarkTheme.Card })
+        {
+            Assert.True(title.ContrastWith(Over(page, DarkTheme.Glow, 0.3f)) >= 3);
+        }
+    }
+
+    [Theory]
+    [InlineData("000000", 0.85f, 0.85f, 0.9f)]
+    [InlineData("3A3A3A", 0.8f, 0.8f, 0.8f)]
+    [InlineData("602121", 0f, 0.3f, 0.4f)]
+    [InlineData("1C1831", 0f, 0.3f, 0.3f)]
+    [InlineData("E09D21", 0.5f, 0.6f, 0.7f)]
+    public void SolidDarkAndColoredHighlightsStay(string surface, float rest, float hover, float pressed)
+    {
+        var button = Control(surface, States(rest, hover, pressed), "FFFFFF", Plain());
+        Assert.Equal(button, DarkTheme.Control(button));
+    }
+
+    [Theory]
+    [InlineData("FFFFFF", "F1F1F1", "E5E5E5")]
+    [InlineData("FFFFFF", "EEEEEE", "E2E2E2")]
+    [InlineData("F9F3EF", "D4CBC7", "BCACA4")]
+    [InlineData("F9F3EF", "E9DDD7", "E2D3CC")]
+    public void ALightButtonLightsUpUnderTheMouse(string rest, string hover, string pressed)
+    {
+        var button = Control("FFFFFF", new[] { Hex(rest), Hex(hover), Hex(pressed), Hex(rest), Hex("D1D1D1", 0.2f) }, "D45427", Plain());
+        var dark = DarkTheme.Control(button);
+        AssertLightsUp(dark);
+        Assert.Equal(dark.SurfaceTints[0], dark.SurfaceTints[3]);
+        Assert.Equal(0.2f, dark.SurfaceTints[4].Alpha);
+        Assert.True(dark.Content.ContrastWith(dark.SurfaceTints[1]) >= 3);
+    }
+
+    [Fact]
+    public void AnArrowThatOnlyGetsMoreSolidAlsoLightsUp()
+    {
+        var arrow = Control("F9F3EF", States(0.7f, 0.85f, 0.95f), "FFFFFF", new[] { Hex("B44A25"), Hex("E05C29"), Hex("E57126"), Hex("B44A25"), Clear });
+        var dark = DarkTheme.Control(arrow);
+        Assert.Equal(DarkTheme.Card with { Alpha = 0.7f }, dark.Surface.Times(dark.SurfaceTints[0]));
+        Assert.Equal(new[] { 0.7f, 0.85f, 0.95f, 0.7f, 0f }, dark.SurfaceTints.Select(tint => tint.Alpha));
+        AssertLightsUp(dark);
+    }
+
+    [Fact]
+    public void AButtonWithoutAHoverColorGetsNone()
+    {
+        var item = Control("F1E0D8", Enumerable.Repeat(ThemeColor.White, 5).ToArray(), "555555", Plain());
+        var dark = DarkTheme.Control(item);
+        Assert.Same(item.SurfaceTints, dark.SurfaceTints);
+        Assert.Equal(DarkTheme.Card, dark.Surface);
     }
 
     [Theory]
@@ -225,11 +364,11 @@ public sealed class DarkThemeTests
     }
 
     [Fact]
-    public void AnInvisibleButtonOnlyChangesItsDarkText()
+    public void AnInvisibleButtonStaysInvisibleAndGetsReadableText()
     {
         var button = Control("555555", new[] { Clear, Hex("FFFFFF", 0.3f) }, "FFFFFF", new[] { Hex("393939"), Hex("393939") });
         var dark = DarkTheme.Control(button);
-        Assert.Equal(button.Surface, dark.Surface);
+        Assert.Equal(0f, dark.Surface.Times(dark.SurfaceTints[0]).Alpha);
         Assert.Same(button.SurfaceTints, dark.SurfaceTints);
         Assert.All(dark.ContentTints, tint => Assert.Equal(DarkTheme.MainText, tint));
 
@@ -294,11 +433,37 @@ public sealed class DarkThemeTests
             ledger.Record(id, color, id == 1 ? DarkTheme.Surface(color) : DarkTheme.Text(color));
         }
 
-        Assert.Equal(2, ledger.Count);
+        ledger.Record(4, Hex("FF7F4D"), DarkTheme.Text(Hex("FF7F4D")));
+        Assert.Equal(3, ledger.Count);
         Assert.Equal(originals[1], ledger.OriginalOf(1, DarkTheme.Surface(originals[1])));
         Assert.Equal(originals[2], ledger.OriginalOf(2, DarkTheme.Text(originals[2])));
-        Assert.Null(ledger.OriginalOf(3, originals[3]));
+        Assert.Equal(originals[3], ledger.OriginalOf(3, DarkTheme.Text(originals[3])));
+        Assert.Null(ledger.OriginalOf(4, Hex("FF7F4D")));
         Assert.Null(ledger.OriginalOf(99, ThemeColor.White));
+    }
+
+    [Fact]
+    public void TextThatTheGameColoredItselfKeepsItsColor()
+    {
+        var (gold, dark, light) = (Hex("DB9100"), DarkTheme.MainText, Hex("393939"));
+        var ledger = new ColorLedger();
+        Assert.Equal(gold, ledger.Switch(1, isDark: true, gold, dark, isOwnText: true));
+        Assert.Equal(0, ledger.Count);
+        Assert.Equal(gold, ledger.Switch(1, isDark: false, gold, light, isOwnText: true));
+
+        var brown = Hex("B33600");
+        var lifted = ledger.Switch(2, isDark: true, brown, dark, isOwnText: true);
+        Assert.Equal(DarkTheme.Text(brown), lifted);
+        Assert.Equal(brown, ledger.Switch(2, isDark: false, lifted, light, isOwnText: true));
+    }
+
+    [Fact]
+    public void ThePaletteDecidesAboutEverythingElse()
+    {
+        var ledger = new ColorLedger();
+        Assert.Equal(DarkTheme.Panel, ledger.Switch(1, isDark: true, Hex("F9F3EF"), DarkTheme.Panel, isOwnText: false));
+        Assert.Equal(Hex("F9F3EF"), ledger.Switch(1, isDark: false, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
+        Assert.Equal(ThemeColor.White, ledger.Switch(2, isDark: false, DarkTheme.Panel, ThemeColor.White, isOwnText: false));
     }
 
     [Fact]
@@ -344,6 +509,27 @@ public sealed class DarkThemeTests
     }
 
     private static ThemeColor Hex(string hex, float alpha = 1f) => ThemeColor.FromHex(hex, alpha);
+
+    private static ThemeColor Over(ThemeColor page, ThemeColor layer, float alpha)
+    {
+        return new ThemeColor(Mix(page.Red, layer.Red), Mix(page.Green, layer.Green), Mix(page.Blue, layer.Blue));
+
+        float Mix(float below, float above) => (float)FromLinear(ToLinear(below) * (1 - alpha) + ToLinear(above) * alpha);
+        static double ToLinear(float value) => value <= 0.04045f ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        static double FromLinear(double value) => value <= 0.0031308 ? value * 12.92 : 1.055 * Math.Pow(value, 1 / 2.4) - 0.055;
+    }
+
+    private static ThemeColor[] States(float rest, float hover, float pressed) =>
+        new[] { rest, hover, pressed, rest, 0f }.Select(alpha => ThemeColor.White with { Alpha = alpha }).ToArray();
+
+    private static void AssertLightsUp(ControlColors control)
+    {
+        var (rest, hover, pressed) = (control.Surface.Times(control.SurfaceTints[0]), control.Surface.Times(control.SurfaceTints[1]), control.Surface.Times(control.SurfaceTints[2]));
+        Assert.True(hover.Luminance > rest.Luminance);
+        Assert.True(pressed.Luminance > hover.Luminance);
+        Assert.InRange(hover.ContrastWith(rest), DarkTheme.HoverContrast, DarkTheme.HoverContrast + 0.25);
+        Assert.True(pressed.ContrastWith(rest) >= DarkTheme.PressedContrast);
+    }
 
     private static ThemeColor[] Plain() => new[] { ThemeColor.White, ThemeColor.White with { Alpha = 0.4f } };
 

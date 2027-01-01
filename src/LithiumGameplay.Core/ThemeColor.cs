@@ -10,6 +10,19 @@ public readonly record struct ThemeColor(float Red, float Green, float Blue, flo
 
     public float Saturation => Value <= 0f ? 0f : (Value - Math.Min(Red, Math.Min(Green, Blue))) / Value;
 
+    public float Hue
+    {
+        get
+        {
+            var range = Value - Math.Min(Red, Math.Min(Green, Blue));
+            var turn = range <= 0f ? 0f
+                : Value == Red ? (Green - Blue) / range
+                : Value == Green ? (Blue - Red) / range + 2f
+                : (Red - Green) / range + 4f;
+            return (turn < 0f ? turn + 6f : turn) * 60f;
+        }
+    }
+
     public double Luminance => 0.2126 * Linear(Red) + 0.7152 * Linear(Green) + 0.0722 * Linear(Blue);
 
     public static ThemeColor FromHex(string hex, float alpha = 1f)
@@ -30,6 +43,29 @@ public readonly record struct ThemeColor(float Red, float Green, float Blue, flo
     {
         var (one, two) = (Luminance, other.Luminance);
         return (Math.Max(one, two) + 0.05) / (Math.Min(one, two) + 0.05);
+    }
+
+    public ThemeColor BrightenedAgainst(ThemeColor surface, double contrast)
+    {
+        if (IsEnough(this) || Value <= 0f)
+        {
+            return this;
+        }
+
+        var (start, white) = (this, White with { Alpha = Alpha });
+        var full = new ThemeColor(Red / Value, Green / Value, Blue / Value, Alpha);
+        var (low, high) = (0f, 2f);
+        for (var step = 0; step < 16; step++)
+        {
+            var middle = (low + high) / 2f;
+            (low, high) = IsEnough(At(middle)) ? (low, middle) : (middle, high);
+        }
+
+        return At(high);
+
+        ThemeColor At(float amount) => amount <= 1f ? Blend(start, full, amount) : Blend(full, white, amount - 1f);
+
+        bool IsEnough(ThemeColor color) => color.Luminance >= surface.Luminance && color.ContrastWith(surface) >= contrast;
     }
 
     public bool Matches(ThemeColor other, float tolerance = 0.002f) =>

@@ -35,7 +35,9 @@ The game saves that switch in its own settings under `RRUI_Theme`. The add-on th
 | `MainSecondary`, text | `#444444` | `#A8B0BE` |
 | `HighlightGradient`, the orange header | `#FF7F4D` to `#E99E4B` | No change |
 | `CardImageBase`, behind item pictures | `#B2A8A2` | No change |
-| `CardPrimary`, orange card titles | `#B33600` | No change |
+| `CardPrimary`, orange card titles | `#B33600` | `#FF773C` |
+| `Orange`, text | `#D64100` | `#FF773B` |
+| `CardToggle`, a card under the mouse | `#000000` at 30% | `#7A8294` at 30% |
 
 Inside the watch, the game's own color filter shows the dark page a little bluer than `#16181D`. The title screen shows it as it is.
 
@@ -70,6 +72,8 @@ In the 20 menu pages that were opened, the survey found no dark text without a t
 
 The add-on finds such gradients with a small check, every 0.35 seconds, and only inside live menu roots. The check took less than 3 ms. A gradient counts only when it has no themed part, is not inside a button, is not a mask or a picture, and ends in a light neutral color.
 
+The game mixes see-through colors in linear light. A light layer therefore looks brighter on a dark page than the usual calculation says. The color for cards under the mouse was chosen with that in mind.
+
 ## How it is switched
 
 1. The add-on waits until the game has loaded its palette.
@@ -79,20 +83,22 @@ The add-on finds such gradients with a small check, every 0.35 seconds, and only
 
 The add-on also remembers the color of each live element that changed, by its Unity instance number. An element that the game did not change in the meantime gets exactly that color back. Destroyed elements are forgotten.
 
+The event applies more than colors. It also resets what the game changed on a label afterwards: the gold of the rating stars, and the capital letters and line spacing in the bottom bar. The add-on therefore raises the event once with the palette in use. A text that changes its color then was colored by the game, and it keeps its own color through the switch. Text style and spacing are put back after every switch.
+
 ## The color rules
 
 They are in `src/LithiumGameplay.Core/DarkTheme.cs` and have unit tests.
 
 - **Surfaces** change only when their saturation is at most 0.14 and their brightness is at least 0.72.
 - **Text** changes only when its saturation is at most 0.18 and its brightness is at most 0.55.
+- **Warm text**, with a hue from 345 to 45 degrees and a saturation of at least 0.35, gets brighter until its contrast on `#323744` is 4.5. The hue stays the same.
+- **Under the mouse**, a see-through dark layer becomes light, so a card lights up. A light button that became dark gets a contrast of at least 1.6 to its normal state, and 2.1 when pressed.
 - **Transparency** is always kept. Colors with an alpha of 0.01 or less stay as they are.
-- **Accent colors** and backgrounds with a colored gradient stay as they are.
+- **Accent surfaces** and backgrounds with a colored gradient stay as they are.
 - **Buttons** are judged as a whole. Dark text stays dark on a colored button. A light button whose colored text would be unreadable on dark keeps its light look.
 
 ## Known limits
 
-- Room and store cards show less of a highlight under the mouse than on the light page. The highlight is a dark, see-through color, and the rules above only change light surfaces.
-- Orange text on dark cards and on outlined buttons, such as **View Controls**, has less contrast than on the light page. The rules above keep accent colors, so it was left as it is.
 - The Maker Pen menu was checked by placing it in front of the camera, not by holding the pen.
 - VR was not tested. The same palette is used there.
 - Event, club, and chat pages were checked without content, because there was none on the account.
