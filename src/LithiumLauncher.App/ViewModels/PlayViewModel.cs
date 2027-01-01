@@ -11,6 +11,7 @@ using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Platform;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Trust;
+using LithiumLauncher.Core.Updates;
 
 namespace LithiumLauncher.App.ViewModels;
 
@@ -28,6 +29,8 @@ public sealed partial class PlayViewModel : ObservableObject
 {
     public const string FirstLaunchNote =
         "The first launch takes about 1 minute while the mod files are set up. Please leave the black console window open.";
+
+    public const string UpdatingHint = "The launcher is updating itself. You can play again when it has restarted.";
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(30);
 
@@ -90,6 +93,14 @@ public sealed partial class PlayViewModel : ObservableObject
             Refresh();
         };
         setup.PropertyChanged += OnSetupChanged;
+        notices.Updater.PropertyChanged += (_, arguments) =>
+        {
+            if (arguments.PropertyName == nameof(SelfUpdateViewModel.IsBusy))
+            {
+                setup.IsPaused = notices.Updater.IsBusy;
+                Refresh();
+            }
+        };
         services.ConfigChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(IsScreenMode));
@@ -111,6 +122,11 @@ public sealed partial class PlayViewModel : ObservableObject
         get => _services.Config.LaunchMode == LaunchMode.VR;
         set => SelectMode(value, LaunchMode.VR);
     }
+
+    public string? UpdateBlocker =>
+        _setup.IsBusy ? "The game is being installed or repaired. Wait until that is done, then update the launcher."
+        : _isLaunching || _isRunning ? LauncherSelfUpdater.GameRunning
+        : null;
 
     public string BuildLabel => $"Build {_services.Manifest.Game.Label}";
 
@@ -204,7 +220,11 @@ public sealed partial class PlayViewModel : ObservableObject
         _ = PollAsync();
     }
 
-    public void StopPolling() => _polling.Cancel();
+    public void StopPolling()
+    {
+        _polling.Cancel();
+        Notices.Updater.Stop();
+    }
 
     public async Task RefreshStatusAsync()
     {
@@ -244,9 +264,9 @@ public sealed partial class PlayViewModel : ObservableObject
         Support.Clear();
     }
 
-    private bool CanRepairGame() => !_isRunning && !_isLaunching && !_setup.IsBusy;
+    private bool CanRepairGame() => !_isRunning && !_isLaunching && !_setup.IsBusy && !Notices.Updater.IsBusy;
 
-    private bool CanUsePrimary() => Stage is PlayStage.Install or PlayStage.Ready;
+    private bool CanUsePrimary() => Stage is PlayStage.Install or PlayStage.Ready && !Notices.Updater.IsBusy;
 
     private async Task PlayAsync()
     {
@@ -337,7 +357,7 @@ public sealed partial class PlayViewModel : ObservableObject
         var problem = _launchError ?? failure ?? (Stage == PlayStage.Install ? _report?.Quarantine?.Summary : null);
         HasProblem = problem is not null && (problem != failure || _setup.HasProblem);
         TechnicalDetails = failure is null ? null : _setup.TechnicalDetails;
-        Hint = problem ?? DescribeStage();
+        Hint = Notices.Updater.IsBusy && Stage != PlayStage.Installing ? UpdatingHint : problem ?? DescribeStage();
         OnPropertyChanged(nameof(ShowFirstLaunchNote));
         PrimaryCommand.NotifyCanExecuteChanged();
         RepairGameCommand.NotifyCanExecuteChanged();

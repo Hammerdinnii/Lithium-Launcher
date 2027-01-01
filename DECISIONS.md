@@ -381,3 +381,55 @@ Switching with a menu open also reset two things that the game sets itself: the 
 **Rejected Alternative:** One fixed orange for all warm text. Errors would no longer look red.
 
 **How to Revert / Tune:** `WarmTextContrast`, `HoverContrast`, `PressedContrast`, and `Glow` at the top of `src/LithiumGameplay.Core/DarkTheme.cs`.
+
+## 46. The new version swaps itself in
+
+**Date / Task:** 2027-01-01, one-click launcher updates.
+
+**Question:** Windows does not let a running program overwrite its own file. Who replaces it, and what happens when that fails?
+
+**Chosen Answer & Reasoning:** The downloaded new launcher does it, without any script.
+
+1. The open launcher downloads the new version to `%LOCALAPPDATA%\LithiumRR\Updates`, checks it, and starts it with `--apply-update`. It closes only after the new version has answered. If the new version does not start, nothing changes.
+2. The new version waits up to 15 seconds for the old one to close. It copies itself next to the old file and compares the copy. Only then does it rename the old file to `.old` and the copy to the old name. The launcher is therefore never half written.
+3. It starts the new launcher. That launcher deletes `.old` and the downloaded file after its window has opened.
+
+If a step fails, `.old` gets its name back and the old version opens with an explanation. This also happens when the new version closes with an error while it starts.
+
+The names of the files that may be deleted or replaced are checked, not trusted. `--cleanup-update` only deletes a launcher file directly inside `Updates`. `--apply-update` only works for a file that was started from there.
+
+**Rejected Alternative:** A batch file or PowerShell script. Antivirus tools often block these, and they are harder to test. Copying straight onto the old name was rejected too, because a full disk or a power cut would leave a broken file.
+
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Updates/LauncherSwap.cs` has the steps, and `SwapOptions` has the times. To go back to the link only, remove the **Update Now** button from `src/LithiumLauncher.App/Views/PlayView.axaml`.
+
+## 47. What the launcher trusts for its own update
+
+**Date / Task:** 2027-01-01, one-click launcher updates.
+
+**Question:** How does the launcher know that a downloaded update is the right file?
+
+**Chosen Answer & Reasoning:** The release must list its SHA-256, and the file must match it exactly.
+
+- The server only names a version. The launcher then looks up that release of this repository on GitHub.
+- Downloads use HTTPS and come only from GitHub's release addresses. Each redirect is checked before it is followed.
+- Without a checksum, nothing is downloaded. A file that does not match is deleted and never started.
+- The file is checked again right before it starts, and it is locked from that check until it runs.
+- The server may also send `launcherDownloadUrl` and `launcherSha256`. They only count for the server address that is built into the launcher. A server that a player typed in cannot offer a program.
+
+The checksum is on the same release page as the file. It protects against damaged and swapped downloads, but not against someone who controls the GitHub account. The build attestation covers that, and players can still check it by hand.
+
+**Rejected Alternative:** Checking the build attestation inside the launcher. It needs the GitHub CLI or a large extra library.
+
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Updates/ReleaseFinder.cs` and `PluginSource.IsAllowedForUpdate`. Keep the names `LithiumRR-Launcher-win-x64.exe` and `SHA256SUMS.txt` in every release. Launchers that are already installed look for them.
+
+## 48. The add-on joins the checksums through a draft release
+
+**Date / Task:** 2027-01-01, one-click launcher updates.
+
+**Question:** `SHA256SUMS.txt` should also list `LithiumGameplay.dll`. GitHub cannot build that file, because it needs the installed game. How does it get into the list?
+
+**Chosen Answer & Reasoning:** Upload the add-on to a draft release before pushing the tag. The release workflow adds its checksum to the list, uploads the launcher, and publishes the draft. Without an add-on, the list holds only the launcher, and the update still works.
+
+**Rejected Alternative:** Replacing `SHA256SUMS.txt` after the release. Its attestation would no longer match.
+
+**How to Revert / Tune:** The step "Add the game add-on to the checksums" in `.github/workflows/release.yml`.

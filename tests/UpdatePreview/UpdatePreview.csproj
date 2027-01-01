@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>LithiumRR-UpdatePreview</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <ApplicationIcon>../../src/LithiumLauncher.App/Assets/lithium.ico</ApplicationIcon>
+    <ApplicationManifest>../../src/LithiumLauncher.App/app.manifest</ApplicationManifest>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LithiumLauncher.App/LithiumLauncher.App.csproj" />
+  </ItemGroup>
+</Project>

@@ -16,13 +16,15 @@ public interface IShell
     void RevealFile(string path);
 
     void OpenLink(Uri address);
+
+    void CloseLauncher();
 }
 
-public sealed class DesktopShell(TopLevel topLevel) : IShell
+public sealed class DesktopShell(Window window) : IShell
 {
     public async Task<string?> PickFolderAsync(string title, string? startFolder)
     {
-        var storage = topLevel.StorageProvider;
+        var storage = window.StorageProvider;
         var start = startFolder is not null && Directory.Exists(startFolder)
             ? await storage.TryGetFolderFromPathAsync(startFolder)
             : null;
@@ -37,7 +39,7 @@ public sealed class DesktopShell(TopLevel topLevel) : IShell
 
     public async Task CopyTextAsync(string text)
     {
-        if (topLevel.Clipboard is { } clipboard)
+        if (window.Clipboard is { } clipboard)
         {
             await clipboard.SetTextAsync(text);
         }
@@ -64,6 +66,8 @@ public sealed class DesktopShell(TopLevel topLevel) : IShell
             Start(address.ToString());
         }
     }
+
+    public void CloseLauncher() => window.Close();
 
     private static void Start(string target) => Process.Start(new ProcessStartInfo(target) { UseShellExecute = true })?.Dispose();
 }

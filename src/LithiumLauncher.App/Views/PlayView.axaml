@@ -26,12 +26,36 @@
       </Grid>
     </Border>
 
-    <Border Classes="card bar" Classes.notice="{Binding Notices.IsUpdateRequired}" IsVisible="{Binding Notices.HasUpdate}">
-      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
-        <TextBlock Classes.warn="{Binding Notices.IsUpdateRequired}" Text="{Binding Notices.UpdateText}" VerticalAlignment="Center" />
-        <Button Grid.Column="1" Content="Open download page" Command="{Binding Notices.DownloadUpdateCommand}" IsVisible="{Binding Notices.CanDownloadUpdate}" VerticalAlignment="Center" />
-        <Button Grid.Column="2" Content="Dismiss" Command="{Binding Notices.DismissUpdateCommand}" IsVisible="{Binding Notices.CanDismissUpdate}" VerticalAlignment="Center" />
-      </Grid>
+    <Border Classes="card bar" Classes.notice="{Binding Notices.IsUpdateRequired}" IsVisible="{Binding Notices.ShowUpdate}">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="4" VerticalAlignment="Center">
+            <TextBlock Classes.warn="{Binding Notices.IsUpdateRequired}" Text="{Binding Notices.UpdateText}" IsVisible="{Binding Notices.HasUpdate}" />
+            <TextBlock Classes="warn"
+                       Text="{Binding Notices.Updater.Failure}"
+                       IsVisible="{Binding Notices.Updater.HasFailure}"
+                       AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Classes="muted"
+                       Text="{Binding Notices.Updater.StatusText}"
+                       IsVisible="{Binding Notices.Updater.IsBusy}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <Button Classes.link="{Binding !Notices.Updater.HasFailure}"
+                    Content="{Binding Notices.DownloadLabel}"
+                    Command="{Binding Notices.DownloadUpdateCommand}"
+                    IsVisible="{Binding Notices.CanDownloadUpdate}"
+                    HorizontalAlignment="Left" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <Button Classes="primary" Content="{Binding Notices.Updater.StartLabel}" Command="{Binding Notices.Updater.StartCommand}" IsVisible="{Binding Notices.Updater.CanStart}" />
+            <Button Content="Cancel" Command="{Binding Notices.Updater.CancelCommand}" IsVisible="{Binding Notices.Updater.IsBusy}" />
+            <Button Content="Dismiss" Command="{Binding Notices.DismissUpdateCommand}" IsVisible="{Binding Notices.CanDismissUpdate}" />
+          </StackPanel>
+        </Grid>
+        <Panel IsVisible="{Binding Notices.Updater.IsBusy}">
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding Notices.Updater.IsIndeterminate}" AutomationProperties.Name="Update progress" />
+          <ProgressBar Value="{Binding Notices.Updater.ProgressValue, Mode=OneWay}" IsVisible="{Binding !Notices.Updater.IsIndeterminate}" AutomationProperties.Name="Update progress" />
+        </Panel>
+      </StackPanel>
     </Border>
 
     <Border Classes="card notice" IsVisible="{Binding HasGameProblem}">

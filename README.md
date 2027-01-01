@@ -71,6 +71,8 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off.
 
+**Updates.** When a new launcher is out, the Play page shows **Update Now**. The launcher downloads the new version from this repository's release page, compares its SHA-256 with `SHA256SUMS.txt`, replaces itself, and opens again. Your settings and the game stay as they are. If something goes wrong, your old version comes back. Close Rec Room first. Version 1.1.2 and older only have a link, so install the next version by hand once.
+
 **After a crash.** While the game runs, the launcher watches whether it closes in the first 20 seconds and reads the game's logs on your PC. If something went wrong, the Play page explains it and offers a repair and a support bundle.
 
 ## For the server owner
@@ -129,6 +131,11 @@ This takes about two minutes. The code is ready for it: the release workflow not
 1. Open **Actions**, then **Release**, then **Run workflow**.
 2. Enter a version such as `v0.1.0` and click **Run workflow**.
 3. Wait for both jobs to turn green. The `.exe` and `SHA256SUMS.txt` are then on the Releases page.
+4. Set `LAUNCHER_LATEST_VERSION` on the server to the new version. Players then see **Update Now**.
+
+To list the game add-on in `SHA256SUMS.txt` too, first create a draft release for the new tag and upload `LithiumGameplay.dll` to it. Then push the tag. The workflow adds the launcher and publishes the draft.
+
+Installed launchers look for the names `LithiumRR-Launcher-win-x64.exe` and `SHA256SUMS.txt`. Never rename them.
 
 The **Run workflow** button appears once `release.yml` is on the default branch. You can also open **Releases**, then **Draft a new release**, create a new tag such as `v0.1.0`, and publish. The files appear when the build finishes.
 
@@ -138,7 +145,7 @@ A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Pu
 
 1. Raise the version in `LithiumGameplay.csproj`, `Plugin.cs`, and `GameplayFeed.cs`, so that it matches the release and the server's list.
 2. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
-3. Upload that file to a GitHub release.
+3. Upload that file to a draft release before you push its tag, as described above.
 4. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.
 
 Set `"enabled": false` or empty the list to take an add-on away from every player at their next launch.
@@ -157,13 +164,21 @@ dotnet build --configuration Release
 dotnet test --configuration Release
 ```
 
+To try the self-update on Windows without a release, run this in the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File eng\Test-SelfUpdate.ps1
+```
+
+It builds two versions of a preview and opens the older one. The release it finds is a folder on your PC, so nothing is downloaded and your own launcher is not touched. `-Problem Checksum` and `-Problem Start` show what happens when an update goes wrong. `-Automatic` clicks through all three cases by itself.
+
 | Folder | Contents |
 | --- | --- |
 | `src/LithiumLauncher.Core` | Settings, downloads, verification, setup, launch, and diagnostics |
 | `src/LithiumLauncher.App` | The Avalonia desktop app |
 | `src/LithiumGameplay.Core` | The live info from the server, the timer, the overlay text, and the dark menu colors |
 | `src/LithiumGameplay` | The game add-on. Not part of the solution, because it needs files from the installed game |
-| `tests` | Unit, redaction, setup, and window tests |
+| `tests` | Unit, redaction, setup, update, and window tests, and the update preview |
 | `manifests` | Pinned components and server defaults |
 
 [`DECISIONS.md`](DECISIONS.md) explains why things work the way they do. To report a security problem, see [`SECURITY.md`](SECURITY.md).

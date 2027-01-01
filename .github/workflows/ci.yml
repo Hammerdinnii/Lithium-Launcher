@@ -60,4 +60,11 @@ jobs:
       - name: Start the launcher once
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./eng/Test-LauncherStarts.ps1 -Path publish/LithiumRR-Launcher.exe
+        run: |
+          ./eng/Test-LauncherStarts.ps1 -Path publish/LithiumRR-Launcher.exe
+          ./eng/Test-LauncherStarts.ps1 -Path publish/LithiumRR-Launcher.exe -AfterUpdate
+
+      - name: Update a launcher for real
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./eng/Test-SelfUpdate.ps1 -Automatic

@@ -71,6 +71,10 @@ public sealed partial class SetupViewModel : ObservableObject
     private bool _isBusy;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(RepairCommand), nameof(ResetCommand), nameof(ConfirmResetCommand))]
+    private bool _isPaused;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Summary))]
     private bool _isReady;
 
@@ -243,7 +247,7 @@ public sealed partial class SetupViewModel : ObservableObject
         return RunAsync(verifyEverything: false, folderToDelete: ResetFolder);
     }
 
-    private bool CanStart() => !IsBusy;
+    private bool CanStart() => !IsBusy && !IsPaused;
 
     private async Task RunAsync(bool verifyEverything, string? folderToDelete = null)
     {

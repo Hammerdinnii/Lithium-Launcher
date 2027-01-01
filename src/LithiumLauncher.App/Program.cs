@@ -1,15 +1,15 @@
 using Avalonia;
+using LithiumLauncher.App.Services;
 
 namespace LithiumLauncher.App;
 
 internal static class Program
 {
     [STAThread]
-    public static int Main(string[] args)
-    {
-        using var instance = new Mutex(initiallyOwned: true, @"Local\LithiumRR-Launcher", out var isFirst);
-        return isFirst ? BuildAvaloniaApp().StartWithClassicDesktopLifetime(args) : 0;
-    }
+    public static int Main(string[] args) => LauncherHost.ForCurrentUser().Run(args);
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => Configure(() => new App());
+
+    internal static AppBuilder Configure(Func<App> createApp) =>
+        AppBuilder.Configure(createApp).UsePlatformDetect().WithInterFont().LogToTrace();
 }

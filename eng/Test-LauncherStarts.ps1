@@ -1,10 +1,24 @@
 param(
     [Parameter(Mandatory)]
-    [string] $Path
+    [string] $Path,
+
+    [switch] $AfterUpdate
 )
 
 $ErrorActionPreference = 'Stop'
-$process = Start-Process -FilePath (Resolve-Path $Path) -PassThru
+$launcher = (Resolve-Path $Path).Path
+$start = @{ FilePath = $launcher; PassThru = $true }
+$leftovers = @()
+if ($AfterUpdate) {
+    $updates = Join-Path $env:LOCALAPPDATA 'LithiumRR\Updates'
+    $staged = Join-Path $updates 'LithiumRR-Launcher-0.0.1.exe'
+    $leftovers = "$launcher.old", $staged
+    New-Item -ItemType Directory -Force $updates | Out-Null
+    $leftovers | ForEach-Object { Set-Content $_ 'left by an update' }
+    $start.ArgumentList = '--cleanup-update', "`"$staged`""
+}
+
+$process = Start-Process @start
 $title = ''
 
 try {
@@ -23,6 +37,17 @@ try {
     }
 
     Write-Output "The launcher opened its window: $title"
+    for ($second = 0; $second -lt 20 -and ($leftovers | Where-Object { Test-Path $_ }); $second++) {
+        Start-Sleep -Seconds 1
+    }
+
+    if ($leftovers | Where-Object { Test-Path $_ }) {
+        throw 'The launcher did not delete the files left by an update.'
+    }
+
+    if ($AfterUpdate) {
+        Write-Output 'The launcher deleted the files left by an update.'
+    }
 }
 finally {
     if (-not $process.HasExited) {

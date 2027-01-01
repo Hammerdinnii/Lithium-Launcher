@@ -161,6 +161,17 @@ Client v1.1.2 with dark 2D menus.
 - It was tested in the game in Screen Mode on 20 menu pages. Switching off gave every checked element its exact color and text style back.
 - 910 tests.
 
+## Milestone 17
+
+One-click launcher updates, on the branch `feat/launcher-auto-update`. Not released yet.
+
+- **Update Now** on the Play page downloads the new launcher, checks its SHA-256, replaces the old file, and opens the new version. It shows its progress and can be cancelled. Play, install, and repair wait until it is done.
+- No scripts are used. The new version replaces the old file itself. If that fails, or if the new version does not start, the old version comes back with an explanation.
+- `eng/Test-SelfUpdate.ps1` updates a real preview program from a folder on the PC: once normally, once with a changed byte, and once with a new version that crashes. GitHub runs it for every push.
+- The release workflow also lists the game add-on in `SHA256SUMS.txt` when a draft release holds it.
+- The first release with this still has to be installed by hand. Every later one can be installed with one click.
+- 1,110 tests.
+
 ## Not tested yet
 
 - VR with a headset.
@@ -168,3 +179,4 @@ Client v1.1.2 with dark 2D menus.
 - The overlay with a headset. It is drawn on the PC window, so VR players are not expected to see it inside the headset.
 - A full match with the overlay open. It was tested in the dorm and in the Paintball lobby.
 - Dark menus with a headset, and the Maker Pen menu while holding the pen.
+- A one-click update between two public releases. It was tested with a local release, and the download and its check also with the public `v1.1.2`.

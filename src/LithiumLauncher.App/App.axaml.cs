@@ -7,15 +7,20 @@ using LithiumLauncher.App.Views;
 
 namespace LithiumLauncher.App;
 
-public sealed class App : Application
+public sealed class App(Func<AppServices> createServices) : Application
 {
+    public App()
+        : this(() => AppServices.CreateDefault())
+    {
+    }
+
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var services = AppServices.CreateDefault();
+            var services = createServices();
             AppDomain.CurrentDomain.UnhandledException += (_, arguments) =>
                 services.Log.Error("unhandled error", arguments.ExceptionObject as Exception);
             TaskScheduler.UnobservedTaskException += (_, arguments) =>

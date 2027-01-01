@@ -16,6 +16,9 @@ public static class PluginSource
     public static bool IsAllowedRedirect(Uri from, Uri to, Uri? server) =>
         IsAllowed(to, server) || (IsHost(from, GitHub) && IsPlainHttps(to) && IsHost(to, GitHubReleases));
 
+    public static bool IsAllowedForUpdate(Uri address, Uri? server) =>
+        IsAllowed(address, server) || (IsPlainHttps(address) && IsHost(address, GitHubReleases));
+
     private static bool IsPlainHttps(Uri address) =>
         address.IsAbsoluteUri && address.Scheme == Uri.UriSchemeHttps && address.IsDefaultPort && address.UserInfo.Length == 0;
 

@@ -10,6 +10,7 @@ using LithiumLauncher.App.Views;
 using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Platform;
+using LithiumLauncher.Core.Updates;
 
 namespace LithiumLauncher.Tests.Support;
 
@@ -61,6 +62,10 @@ public sealed class StubShell : IShell
     public Uri? Opened { get; private set; }
 
     public void OpenLink(Uri address) => Opened = address;
+
+    public bool IsClosed { get; private set; }
+
+    public void CloseLauncher() => IsClosed = true;
 }
 
 public sealed class AppHarness : IDisposable
@@ -89,7 +94,8 @@ public sealed class AppHarness : IDisposable
         bool publicRelease = false,
         ServerDefaults? defaults = null,
         string? remoteConfig = null,
-        string version = "0.1.0")
+        string version = "0.1.0",
+        UpdateArguments? startedWith = null)
     {
         var (manifest, http) = TestComponents.CreateCatalog();
         Http = http;
@@ -142,9 +148,12 @@ public sealed class AppHarness : IDisposable
                 GameWatch = new GameWatchOptions { PollInterval = TimeSpan.FromMilliseconds(20) },
                 DesktopDirectory = DesktopDirectory,
                 Shortcuts = Shortcuts,
-                LauncherPath = Path.Combine(Workspace.Root, "launcher", "LithiumRR-Launcher.exe")
+                IsGameRunning = () => IsGameRunning,
+                UpdateProcesses = UpdateProcesses,
+                LauncherPath = LauncherPath
             })
         {
+            StartedWith = startedWith ?? new UpdateArguments(),
             IsPublicRelease = publicRelease,
             CurrentVersion = version
         };
@@ -169,6 +178,12 @@ public sealed class AppHarness : IDisposable
     public StubRegistry Registry { get; } = new();
 
     public StubShortcuts Shortcuts { get; } = new();
+
+    public StubUpdateProcesses UpdateProcesses { get; } = new();
+
+    public bool IsGameRunning { get; set; }
+
+    public string LauncherPath => Path.Combine(Workspace.Root, "launcher", "LithiumRR-Launcher.exe");
 
     public string DesktopDirectory => Path.Combine(Workspace.Root, "desktop");
 
