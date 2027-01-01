@@ -165,10 +165,12 @@ public sealed class SelfUpdateTests : IDisposable
     public async Task NewVersionCannotBeChangedWhileItStarts()
     {
         _release.Publish();
+        // Linux locks only bind programs that ask for one, so ask there. Windows refuses any writer.
+        var share = OperatingSystem.IsWindows() ? FileShare.ReadWrite : FileShare.None;
         Exception? refusal = null;
         _processes.OnStart = (path, _) =>
         {
-            refusal = Record.Exception(() => File.WriteAllText(path, "changed"));
+            refusal = Record.Exception(() => File.Open(path, FileMode.Open, FileAccess.Write, share).Dispose());
             _signal = UpdateSignal.Raise(_launcherId);
         };
 
