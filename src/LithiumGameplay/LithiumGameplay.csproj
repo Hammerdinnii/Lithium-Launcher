@@ -4,7 +4,7 @@
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <AssemblyName>LithiumGameplay</AssemblyName>
     <RootNamespace>LithiumGameplay</RootNamespace>
-    <Version>1.1.2</Version>
+    <Version>1.2.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>LithiumGameplay</Product>
     <Description>Optional LithiumRR overlay for Rec Room build 20230414</Description>

@@ -182,6 +182,14 @@ One-click launcher updates, released with v1.2.0.
 - The first release with this still has to be installed by hand. Every later one can be installed with one click.
 - 1,110 tests.
 
+## Milestone 18
+
+Client v1.2.0 with menu themes and one-click launcher updates.
+
+- The launcher and the add-on `LithiumGameplay` both have version 1.2.0.
+- Players with version 1.1.2 or older install this version by hand once.
+- 1,251 tests.
+
 ## Not tested yet
 
 - VR with a headset.
