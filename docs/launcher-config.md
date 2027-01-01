@@ -39,6 +39,8 @@ The launcher reads one more public address on the LithiumRR server, so that play
 | `announcement` | No | One short message for the top of the Play page |
 | `latestLauncherVersion` | No | Newest launcher version, such as `1.2.0` |
 | `minLauncherVersion` | No | Oldest launcher version that still works with the server |
+| `launcherDownloadUrl` | No | Another place to get the newest launcher. See [One-click updates](#one-click-updates) |
+| `launcherSha256` | No | SHA-256 of that file, in 64 lowercase hex digits |
 | `plugins` | No | Game add-ons that the launcher installs. See [Add-ons](#add-ons) |
 
 The launcher ignores every other field, including `baseUrl` and `multiplayerMode`. It never takes a server address from this answer, so the answer cannot send players somewhere else.
@@ -53,7 +55,21 @@ All three fields are optional. A server that does not send them works as before.
 
 Versions look like `1.2.0` or `1.2.0-beta.1`. A leading `v` is allowed. A preview version is older than the finished one.
 
-The notice has a button to the GitHub releases page only in public releases. A private test build tells players to ask for the new file instead, because they cannot open the private repository.
+The notice has **Update Now** and a link to the GitHub releases page only in public releases. A private test build tells players to ask for the new file instead, because they cannot open the private repository.
+
+## One-click updates
+
+**Update Now** needs nothing new from the server. The launcher takes the version from the notice and does this:
+
+1. It asks GitHub for the release with the tag `v` plus that version, such as `v1.2.0`.
+2. It reads the SHA-256 of `LithiumRR-Launcher-win-x64.exe` from `SHA256SUMS.txt` in the same release. Without it, nothing is downloaded.
+3. It downloads the launcher to `%LOCALAPPDATA%\LithiumRR\Updates`. Only `github.com`, `objects.githubusercontent.com`, and `release-assets.githubusercontent.com` are allowed.
+4. It checks that the file is a Windows program and that its SHA-256 matches. Otherwise it deletes the file.
+5. The new version replaces the old file and opens. If that fails, the old version comes back.
+
+Set `LAUNCHER_LATEST_VERSION` only after the release is published. Until then, players see that the version is not on the release page yet.
+
+The LithiumRR server does not send `launcherDownloadUrl` and `launcherSha256` today. If it sends both, the launcher uses them instead of GitHub, and the server's own address is allowed too. They belong to `latestLauncherVersion`. A file that breaks a rule is refused, and the launcher does not fall back to GitHub. A launcher that uses a server address from **Advanced (Custom Server)** ignores both fields.
 
 ## Add-ons
 

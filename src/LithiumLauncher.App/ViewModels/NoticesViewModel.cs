@@ -15,26 +15,44 @@ public sealed partial class NoticesViewModel : ObservableObject
     private string? _announcement;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsUpdateRequired), nameof(CanDismissUpdate), nameof(CanDownloadUpdate), nameof(UpdateText))]
+    [NotifyPropertyChangedFor(nameof(HasUpdate), nameof(IsUpdateRequired), nameof(CanDismissUpdate), nameof(CanDownloadUpdate), nameof(UpdateText), nameof(ShowUpdate))]
     private UpdateAdvice? _update;
 
-    public NoticesViewModel(AppServices services, IShell shell)
+    public NoticesViewModel(AppServices services, IShell shell, SelfUpdateViewModel updater)
     {
         _services = services;
         _shell = shell;
+        Updater = updater;
+        updater.PropertyChanged += (_, arguments) =>
+        {
+            if (arguments.PropertyName is nameof(SelfUpdateViewModel.IsBusy) or nameof(SelfUpdateViewModel.Failure))
+            {
+                OnPropertyChanged(nameof(ShowUpdate));
+                OnPropertyChanged(nameof(CanDismissUpdate));
+                OnPropertyChanged(nameof(CanDownloadUpdate));
+                OnPropertyChanged(nameof(DownloadLabel));
+                OfferUpdate();
+            }
+        };
         services.ConfigChanged += (_, _) => Refresh();
         Refresh();
     }
+
+    public SelfUpdateViewModel Updater { get; }
 
     public bool HasAnnouncement => Announcement is not null;
 
     public bool HasUpdate => Update is not null;
 
+    public bool ShowUpdate => HasUpdate || Updater.IsBusy || Updater.HasFailure;
+
     public bool IsUpdateRequired => Update is { IsRequired: true };
 
-    public bool CanDismissUpdate => Update is { IsRequired: false };
+    public bool CanDismissUpdate => !IsUpdateRequired && !Updater.IsBusy;
 
-    public bool CanDownloadUpdate => HasUpdate && _services.IsPublicRelease;
+    public bool CanDownloadUpdate => _services.IsPublicRelease && !Updater.IsBusy;
+
+    public string DownloadLabel => Updater.HasFailure ? "Open Release Page" : "Manual Download / Release Notes";
 
     public string? UpdateText => Update is not { } update
         ? null
@@ -47,6 +65,15 @@ public sealed partial class NoticesViewModel : ObservableObject
     {
         Announcement = _services.Announcement is { } text && !_services.DismissedNotices.Contains(AnnouncementKey(text)) ? text : null;
         Update = _services.Update is { } update && (update.IsRequired || !_services.DismissedNotices.Contains(UpdateKey(update))) ? update : null;
+        OfferUpdate();
+    }
+
+    private void OfferUpdate()
+    {
+        if (!Updater.IsBusy)
+        {
+            Updater.Version = Update?.Version;
+        }
     }
 
     [RelayCommand]
@@ -62,7 +89,13 @@ public sealed partial class NoticesViewModel : ObservableObject
     [RelayCommand]
     private void DismissUpdate()
     {
-        if (Update is { IsRequired: false } update)
+        if (!CanDismissUpdate)
+        {
+            return;
+        }
+
+        Updater.ForgetFailure();
+        if (Update is { } update)
         {
             _services.DismissedNotices.Add(UpdateKey(update));
             Refresh();

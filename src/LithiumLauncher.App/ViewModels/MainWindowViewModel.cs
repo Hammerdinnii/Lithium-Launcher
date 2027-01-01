@@ -23,7 +23,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Support = new SupportViewModel(services, shell, () => Setup.LastReport);
         Settings = new SettingsViewModel(services, shell, Support);
         Trust = new TrustViewModel(services, shell);
-        Play = new PlayViewModel(services, Setup, Support, new NoticesViewModel(services, shell), new LiveViewModel(services, shell), () => SelectedPage = Pages!.First(page => page.Content == Setup));
+        var updater = new SelfUpdateViewModel(services, shell, () => Play!.UpdateBlocker);
+        Play = new PlayViewModel(services, Setup, Support, new NoticesViewModel(services, shell, updater), new LiveViewModel(services, shell), () => SelectedPage = Pages!.First(page => page.Content == Setup));
         Pages =
         [
             new NavigationItem("Play", "IconPlay", Play),
@@ -65,6 +66,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public async Task StartAsync()
     {
         _services.Log.Info($"launcher {BuildInfo.Version} started");
+        _services.StartUpdateCleanup();
         await Task.Run(async () =>
         {
             _services.Downloader.RecoverInterruptedSession();

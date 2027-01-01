@@ -29,6 +29,8 @@ public static class FileProblem
         }
     };
 
+    public static bool IsDiskFull(Exception exception) => WindowsErrorOf(exception) is 39 or 112;
+
     public static bool IsAntivirusBlock(Exception exception) => WindowsErrorOf(exception) is 225 or 226;
 
     public static bool IsBlockedStart(int windowsError) => windowsError is 5 or 225 or 226 or 1260 or 4551;

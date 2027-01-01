@@ -18,6 +18,8 @@ public sealed record AppPaths(string Root)
 
     public string TokenJournal => Path.Combine(Root, "steam-session.pending.json");
 
+    public string Updates => Path.Combine(Root, "Updates");
+
     public string DefaultInstallDirectory => Path.Combine(Root, "Game");
 
     public static AppPaths ForCurrentUser()

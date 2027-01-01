@@ -21,7 +21,10 @@ public static class LauncherHttp
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     }));
 
-    internal static async Task<ReadOnlyMemory<byte>> ReadLimitedAsync(this HttpResponseMessage response, CancellationToken cancellationToken)
+    internal static Task<ReadOnlyMemory<byte>> ReadLimitedAsync(this HttpResponseMessage response, CancellationToken cancellationToken) =>
+        response.ReadLimitedAsync(MaxStatusResponseBytes, cancellationToken);
+
+    internal static async Task<ReadOnlyMemory<byte>> ReadLimitedAsync(this HttpResponseMessage response, int maxBytes, CancellationToken cancellationToken)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         using var buffer = new MemoryStream();
@@ -29,7 +32,7 @@ public static class LauncherHttp
         int read;
         while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
         {
-            if (buffer.Length + read > MaxStatusResponseBytes)
+            if (buffer.Length + read > maxBytes)
             {
                 throw new IOException("The response is too large.");
             }

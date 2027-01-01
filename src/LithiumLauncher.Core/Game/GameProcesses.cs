@@ -4,22 +4,26 @@ namespace LithiumLauncher.Core.Game;
 
 public static class GameProcesses
 {
+    private const string GameName = "RecRoom";
+
     public static void RequireClosed(GameInstall install)
     {
-        if (install.ExecutablePath is null)
+        if (install.ExecutablePath is not null && IsRunning(Path.GetFileNameWithoutExtension(install.ExecutablePath)))
         {
-            return;
+            throw new LauncherException("Close Rec Room first, then try again.");
         }
+    }
 
-        var running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(install.ExecutablePath));
+    public static bool IsGameRunning() => IsRunning(GameName);
+
+    private static bool IsRunning(string name)
+    {
+        var running = Process.GetProcessesByName(name);
         foreach (var process in running)
         {
             process.Dispose();
         }
 
-        if (running.Length > 0)
-        {
-            throw new LauncherException("Close Rec Room first, then try again.");
-        }
+        return running.Length > 0;
     }
 }

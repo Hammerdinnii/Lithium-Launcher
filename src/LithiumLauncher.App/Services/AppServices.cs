@@ -3,6 +3,7 @@ using LithiumLauncher.Core;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Diagnostics;
+using LithiumLauncher.Core.Game;
 using LithiumLauncher.Core.Install;
 using LithiumLauncher.Core.Launch;
 using LithiumLauncher.Core.Platform;
@@ -10,6 +11,7 @@ using LithiumLauncher.Core.Plugins;
 using LithiumLauncher.Core.Status;
 using LithiumLauncher.Core.Steam;
 using LithiumLauncher.Core.Trust;
+using LithiumLauncher.Core.Updates;
 
 namespace LithiumLauncher.App.Services;
 
@@ -27,6 +29,10 @@ public sealed record PlatformServices
 
     public IShortcutWriter Shortcuts { get; init; } = new SystemShortcutWriter();
 
+    public Func<bool> IsGameRunning { get; init; } = GameProcesses.IsGameRunning;
+
+    public IUpdateProcesses UpdateProcesses { get; init; } = new SystemUpdateProcesses();
+
     public string? LauncherPath { get; init; } = Environment.ProcessPath;
 
     public string DesktopDirectory { get; init; } =
@@ -35,6 +41,7 @@ public sealed record PlatformServices
 
 public sealed class AppServices
 {
+    private readonly AppPaths _paths;
     private readonly ConfigStore _configStore;
     private readonly RemoteConfigSource _remoteConfigs;
     private readonly ServerDefaults _defaults;
@@ -53,6 +60,7 @@ public sealed class AppServices
         HttpClient statusClient,
         PlatformServices? platform = null)
     {
+        _paths = paths;
         _platform = platform ?? new PlatformServices();
         _defaults = defaults;
         _statusClient = statusClient;
@@ -97,6 +105,10 @@ public sealed class AppServices
     public bool IsPublicRelease { get; init; } = BuildInfo.IsPublicRelease;
 
     public string CurrentVersion { get; init; } = BuildInfo.Version;
+
+    public UpdateArguments StartedWith { get; init; } = new();
+
+    public Task UpdateCleanup { get; private set; } = Task.CompletedTask;
 
     public string? Announcement => _remoteConfig?.Announcement;
 
@@ -145,12 +157,38 @@ public sealed class AppServices
 
     public DismissedNotices DismissedNotices { get; }
 
-    public static AppServices CreateDefault() => new(
-        AppPaths.ForCurrentUser(),
+    public static AppServices CreateDefault(AppPaths? paths = null, UpdateArguments? startedWith = null) => new(
+        paths ?? AppPaths.ForCurrentUser(),
         ComponentManifest.LoadEmbedded(),
         ServerDefaults.LoadEmbedded(),
         LauncherHttp.CreateDownloadClient(),
-        LauncherHttp.CreateStatusClient());
+        LauncherHttp.CreateStatusClient())
+    {
+        StartedWith = startedWith ?? new UpdateArguments()
+    };
+
+    public void StartUpdateCleanup() =>
+        UpdateCleanup = Task.Run(() => new UpdateCleanup(_paths, Log).RunAsync(_platform.LauncherPath, StartedWith.StagedPath));
+
+    public Task UpdateLauncherAsync(string version, IProgress<UpdateProgress>? progress, CancellationToken cancellationToken)
+    {
+        var direct = Overrides.ServerUrl.Length == 0 && version == _remoteConfig?.LatestLauncherVersion ? _remoteConfig : null;
+        var request = new UpdateRequest(version)
+        {
+            DownloadUrl = direct?.LauncherDownloadUrl,
+            Sha256 = direct?.LauncherSha256,
+            Server = direct is null ? null : ServerUrlPolicy.Evaluate(Config.ServerUrl).Address
+        };
+        var updater = new LauncherSelfUpdater(_statusClient, _paths, Log, new SelfUpdateOptions
+        {
+            LauncherPath = _platform.LauncherPath,
+            CurrentVersion = CurrentVersion,
+            IsGameRunning = _platform.IsGameRunning,
+            Storage = _platform.Storage,
+            Processes = _platform.UpdateProcesses
+        });
+        return Task.Run(() => updater.UpdateAsync(request, progress, cancellationToken), cancellationToken);
+    }
 
     public void SaveOverrides(LauncherConfig overrides)
     {

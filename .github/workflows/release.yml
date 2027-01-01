@@ -22,6 +22,7 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   AVALONIA_TELEMETRY_OPTOUT: "1"
   ASSET: LithiumRR-Launcher-win-x64.exe
+  ADDON: LithiumGameplay.dll
 
 jobs:
   build:
@@ -106,7 +107,9 @@ jobs:
 
       - name: Start the launcher once
         shell: pwsh
-        run: ./eng/Test-LauncherStarts.ps1 -Path "release/$env:ASSET"
+        run: |
+          ./eng/Test-LauncherStarts.ps1 -Path "release/$env:ASSET"
+          ./eng/Test-LauncherStarts.ps1 -Path "release/$env:ASSET" -AfterUpdate
 
       - name: Write SHA256SUMS.txt
         shell: pwsh
@@ -147,6 +150,17 @@ jobs:
         working-directory: release
         run: sha256sum --check --strict SHA256SUMS.txt
 
+      - name: Add the game add-on to the checksums
+        run: |
+          if gh release view "$TAG" --json assets --jq '.assets[].name' 2> /dev/null | grep -qx "$ADDON"; then
+            gh release download "$TAG" --pattern "$ADDON" --dir release
+            cd release
+            sha256sum "$ADDON" >> SHA256SUMS.txt
+            sha256sum --check --strict SHA256SUMS.txt
+          else
+            echo "::notice title=No game add-on::The release for $TAG has no $ADDON yet, so SHA256SUMS.txt lists only the launcher."
+          fi
+
       - name: Attest where the launcher was built
         if: github.event.repository.private == false
         uses: actions/attest@v4
@@ -171,7 +185,8 @@ jobs:
         env:
           IS_PRIVATE: ${{ github.event.repository.private }}
         run: |
-          hash="$(cut -d ' ' -f 1 release/SHA256SUMS.txt)"
+          hash="$(awk -v name="$ASSET" '$2 == name { print $1 }' release/SHA256SUMS.txt)"
+          files=("release/$ASSET" release/SHA256SUMS.txt)
           if [[ "$IS_PRIVATE" == "true" ]]; then
             cat > notes.md <<NOTES
           Private test build. It has no build attestation because the repository was private when it was built. Do not share it as an official release.
@@ -201,12 +216,22 @@ jobs:
           The [README](https://github.com/$GH_REPO#check-your-download) explains both checks.
           NOTES
           fi
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "release/$ASSET" release/SHA256SUMS.txt
-          else
-            options=(--title "LithiumRR Launcher $TAG" --notes-file notes.md --target "$GITHUB_SHA")
-            if [[ "$TAG" == *-* || "$IS_PRIVATE" == "true" ]]; then
-              options+=(--prerelease)
-            fi
-            gh release create "$TAG" "release/$ASSET" release/SHA256SUMS.txt "${options[@]}"
+          options=(--title "LithiumRR Launcher $TAG" --notes-file notes.md)
+          if [[ "$TAG" == *-* || "$IS_PRIVATE" == "true" ]]; then
+            options+=(--prerelease)
           fi
+          case "$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || true)" in
+            true)
+              gh release upload "$TAG" "${files[@]}"
+              if [[ -n "$(gh release view "$TAG" --json body --jq .body)" ]]; then
+                options=()
+              fi
+              gh release edit "$TAG" --draft=false "${options[@]}"
+              ;;
+            false)
+              gh release upload "$TAG" "${files[@]}"
+              ;;
+            *)
+              gh release create "$TAG" "${files[@]}" "${options[@]}" --target "$GITHUB_SHA"
+              ;;
+          esac
