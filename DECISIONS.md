@@ -327,3 +327,57 @@ The add-on file is therefore not covered by GitHub's build proof. The SHA-256 in
 **Rejected Alternative:** Writing them only when the file is new.
 
 **How to Revert / Tune:** `src/LithiumLauncher.Core/Redirector/RedirectorConfig.cs`.
+
+## 40. Dark 2D menus through the game's own palette
+
+**Date / Task:** 2026-12-31, dark mode for the flat 2D menus.
+
+**Question:** Should the add-on recolor each menu element, or change the colors at their source?
+
+**Chosen Answer & Reasoning:** At their source. The flat 2D menus all read one palette, and the game has an event that makes every open menu read it again. The add-on makes a dark copy of the palette, points the game to it, and raises that event. Menus that open later are dark from the first frame. The game's own palette is never written to, so switching off is exact.
+
+- The older 3D menus have no part that reads the palette, so they cannot change.
+- Pictures, masks, and accent colors stay as they are. `src/LithiumGameplay.Core/DarkTheme.cs` has the rules and limits.
+- The game's own light or dark setting is not used, because the game saves it. It would stay behind after the add-on is removed.
+- One page gradient is hard-coded in the game. A small check every 0.35 seconds finds it, inside live menus only.
+- It is on by default. F7 or a click on the overlay row switches it, and the choice is saved.
+
+[`docs/RRUI_DARK_MODE_DISCOVERY.md`](docs/RRUI_DARK_MODE_DISCOVERY.md) has the findings behind this.
+
+**Rejected Alternative:** Recoloring every image and text inside the menu canvases. Older 3D buttons can sit inside such a canvas, and it would need a search through all elements again and again.
+
+**How to Revert / Tune:** `DarkMode2D` and the key are in `BepInEx/config/net.lithiumrr.gameplay.cfg`. The colors and limits are at the top of `src/LithiumGameplay.Core/DarkTheme.cs`. The time between checks is at the top of `src/LithiumGameplay/DarkMode.cs`. To remove the feature, delete the `StartDarkMode` call in `src/LithiumGameplay/Plugin.cs`.
+
+## 41. Orange text keeps its color on dark
+
+Replaced by section 42.
+
+**Date / Task:** 2026-12-31, dark mode for the flat 2D menus.
+
+**Question:** Orange card titles and outlined buttons have less contrast on a dark page. Should they get a lighter orange?
+
+**Chosen Answer & Reasoning:** Not now. Accent colors are part of how the game looks, and the rule is to leave them alone. They can be read, but less easily than on the light page.
+
+Two cases are handled. A light button whose colored text would be unreadable on dark keeps its light look. The gray label of a disabled orange button gets light.
+
+**Rejected Alternative:** A lighter orange for `CardPrimary` and the `Secondary` button.
+
+**How to Revert / Tune:** `Text` and `MinContrast` in `src/LithiumGameplay.Core/DarkTheme.cs`.
+
+## 42. Brighter orange text and lit cards on dark
+
+**Date / Task:** 2027-01-01, client v1.1.2.
+
+**Question:** How much brighter should orange text and a card under the mouse be on a dark page?
+
+**Chosen Answer & Reasoning:** As bright as a fixed contrast needs, and no brighter.
+
+- **Warm text** (red to orange) gets brighter until its contrast is 4.5 on the lightest dark surface. Its hue stays the same. Text that is already bright enough does not change. Solid orange buttons and other accent surfaces stay as they are.
+- **Cards** have a see-through black layer under the mouse. On dark it made the card darker. The dark palette uses a light gray for it, so the card lights up. The game mixes colors in linear light, so this gray must be darker than it looks on paper. A lighter one made the orange title on a lit card hard to read.
+- **Light buttons that became dark** get a contrast of at least 1.6 under the mouse and 2.1 when pressed.
+
+Switching with a menu open also reset two things that the game sets itself: the gold of the rating stars and the capital letters in the bottom bar. The add-on now applies the palette in use once more before a switch. A text that changes then was colored by the game, and it keeps that color. Text style and spacing are put back as well.
+
+**Rejected Alternative:** One fixed orange for all warm text. Errors would no longer look red.
+
+**How to Revert / Tune:** `WarmTextContrast`, `HoverContrast`, `PressedContrast`, and `Glow` at the top of `src/LithiumGameplay.Core/DarkTheme.cs`.

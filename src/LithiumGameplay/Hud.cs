@@ -13,9 +13,11 @@ public sealed class Hud : MonoBehaviour
     private const float Margin = 14f;
     private const float RowHeight = 21f;
     private const float ClockHeight = 32f;
+    private const float SwitchHeight = 30f;
 
     private static readonly Stopwatch Time = Stopwatch.StartNew();
     private static readonly Color Background = new(0.05f, 0.06f, 0.08f, 0.86f);
+    private static readonly Color Button = new(0.2f, 0.22f, 0.27f, 0.95f);
     private static readonly Color Brand = new(0.92f, 0.23f, 0.36f, 1f);
 
     private static HudSettings? _settings;
@@ -86,12 +88,13 @@ public sealed class Hud : MonoBehaviour
     [HideFromIl2Cpp]
     private void Draw()
     {
-        if (Event.current.type != EventType.Repaint)
+        var (input, isClick, mouse) = (Event.current, Event.current.type == EventType.MouseDown, Event.current.mousePosition);
+        if (!isClick && input.type != EventType.Repaint)
         {
             return;
         }
 
-        var lines = HudContent.Build(_config!(), _rooms.Current, _timer, _settings!.Names);
+        var lines = HudContent.Build(_config!(), _rooms.Current, _timer, _settings!.Names, DarkMode.IsOn);
         var before = (GUI.matrix, GUI.color);
         try
         {
@@ -100,12 +103,26 @@ public sealed class Hud : MonoBehaviour
             var left = Screen.width / scale - Width - Margin;
             var height = lines.Sum(HeightOf) + Margin;
             var top = Math.Max(0f, Math.Min(Screen.height / scale * _settings.Top, Screen.height / scale - height));
-            Fill(new Rect(left, top, Width, height), Background);
-            Fill(new Rect(left, top, 4f, height), Brand);
+            if (!isClick)
+            {
+                Fill(new Rect(left, top, Width, height), Background);
+                Fill(new Rect(left, top, 4f, height), Brand);
+            }
+
             top += Margin * 0.5f;
             foreach (var line in lines)
             {
-                Write(line, new Rect(left + Margin + 2f, top, Width - Margin * 2f, HeightOf(line)));
+                var area = new Rect(left + Margin + 2f, top, Width - Margin * 2f, HeightOf(line));
+                if (!isClick)
+                {
+                    Write(line, area);
+                }
+                else if (line.Tone == HudTone.Switch && area.Contains(mouse / scale))
+                {
+                    DarkMode.Toggle();
+                    input.Use();
+                }
+
                 top += HeightOf(line);
             }
         }
@@ -119,6 +136,12 @@ public sealed class Hud : MonoBehaviour
     private void Write(HudLine line, Rect area)
     {
         _style ??= new GUIStyle(GUI.skin.label) { richText = false, wordWrap = false, clipping = TextClipping.Clip, alignment = TextAnchor.MiddleLeft };
+        if (line.Tone == HudTone.Switch)
+        {
+            Fill(new Rect(area.x, area.y + 2f, area.width, area.height - 4f), Button);
+            area.x += 8f;
+        }
+
         _style.fontSize = line.Tone switch
         {
             HudTone.Clock => 22,
@@ -144,7 +167,12 @@ public sealed class Hud : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
-    private static float HeightOf(HudLine line) => line.Tone == HudTone.Clock ? ClockHeight : RowHeight;
+    private static float HeightOf(HudLine line) => line.Tone switch
+    {
+        HudTone.Clock => ClockHeight,
+        HudTone.Switch => SwitchHeight,
+        _ => RowHeight
+    };
 
     [HideFromIl2Cpp]
     private void Guard(Action action)
