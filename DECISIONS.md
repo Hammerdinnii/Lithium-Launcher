@@ -337,7 +337,7 @@ The add-on file is therefore not covered by GitHub's build proof. The SHA-256 in
 **Chosen Answer & Reasoning:** At their source. The flat 2D menus all read one palette, and the game has an event that makes every open menu read it again. The add-on makes a dark copy of the palette, points the game to it, and raises that event. Menus that open later are dark from the first frame. The game's own palette is never written to, so switching off is exact.
 
 - The older 3D menus have no part that reads the palette, so they cannot change.
-- Pictures, masks, and accent colors stay as they are. `src/LithiumGameplay.Core/DarkTheme.cs` has the rules and limits.
+- Pictures, masks, and accent colors stay as they are. `src/LithiumGameplay.Core/MenuColors.cs` has the rules and limits.
 - The game's own light or dark setting is not used, because the game saves it. It would stay behind after the add-on is removed.
 - One page gradient is hard-coded in the game. A small check every 0.35 seconds finds it, inside live menus only.
 - It is on by default. F7 or a click on the overlay row switches it, and the choice is saved.
@@ -346,7 +346,7 @@ The add-on file is therefore not covered by GitHub's build proof. The SHA-256 in
 
 **Rejected Alternative:** Recoloring every image and text inside the menu canvases. Older 3D buttons can sit inside such a canvas, and it would need a search through all elements again and again.
 
-**How to Revert / Tune:** `DarkMode2D` and the key are in `BepInEx/config/net.lithiumrr.gameplay.cfg`. The colors and limits are at the top of `src/LithiumGameplay.Core/DarkTheme.cs`. The time between checks is at the top of `src/LithiumGameplay/DarkMode.cs`. To remove the feature, delete the `StartDarkMode` call in `src/LithiumGameplay/Plugin.cs`.
+**How to Revert / Tune:** `DarkMode2D` and the key are in `BepInEx/config/net.lithiumrr.gameplay.cfg`. The colors and limits are at the top of `src/LithiumGameplay.Core/MenuColors.cs`. The time between checks is at the top of `src/LithiumGameplay/MenuTheme.cs`. To remove the feature, delete the `StartMenuTheme` call in `src/LithiumGameplay/Plugin.cs`.
 
 ## 41. Orange text keeps its color on dark
 
@@ -362,7 +362,7 @@ Two cases are handled. A light button whose colored text would be unreadable on 
 
 **Rejected Alternative:** A lighter orange for `CardPrimary` and the `Secondary` button.
 
-**How to Revert / Tune:** `Text` and `MinContrast` in `src/LithiumGameplay.Core/DarkTheme.cs`.
+**How to Revert / Tune:** `Text` and `MinContrast` in `src/LithiumGameplay.Core/MenuColors.cs`.
 
 ## 42. Brighter orange text and lit cards on dark
 
@@ -380,7 +380,56 @@ Switching with a menu open also reset two things that the game sets itself: the 
 
 **Rejected Alternative:** One fixed orange for all warm text. Errors would no longer look red.
 
-**How to Revert / Tune:** `WarmTextContrast`, `HoverContrast`, `PressedContrast`, and `Glow` at the top of `src/LithiumGameplay.Core/DarkTheme.cs`.
+**How to Revert / Tune:** `WarmTextContrast`, `HoverContrast`, `PressedContrast`, and `Glow` at the top of `src/LithiumGameplay.Core/MenuColors.cs`.
+
+## 43. Theme controls inside the watch
+
+**Date / Task:** 2027-01-01, menu themes in Settings > Misc.
+
+**Question:** How do the theme controls get into the watch so that they look native and work with the mouse and in VR?
+
+**Chosen Answer & Reasoning:** As copies of the controls that are already on the same page. They have the right look, follow the theme, and answer to the same pointer.
+
+- The copies lose every part that belongs to game settings before they become active.
+- The section is added once per page, when the page appears.
+- Every control is a button. Nobody has to type a color, because there is no keyboard in VR.
+- F7, the overlay, and the switch in the watch all write the same setting. Each of them shows a change right away.
+
+**Rejected Alternative:** A window of its own. It would not be visible in VR, and it would need its own buttons, scrolling, and pointer.
+
+**How to Revert / Tune:** `src/LithiumGameplay/ThemeSection.cs` has the layout. The swatches and step sizes are in `src/LithiumGameplay.Core/ThemeChoice.cs`. To remove the section, delete the `ShowSections` call in `src/LithiumGameplay/MenuTheme.cs`. F7 and the overlay keep working.
+
+## 44. Gradients as a small texture
+
+**Date / Task:** 2027-01-01, menu themes in Settings > Misc.
+
+**Question:** How can a menu page show a gradient without a new shader and without a trace after switching off?
+
+**Chosen Answer & Reasoning:** An extra image behind the page content, with a texture of 128 x 128 that the add-on paints itself. The original background is never changed. Switching off deletes the image, the sprite, and the texture.
+
+The game's own gradient part was tried first. It stayed white on a new image.
+
+**Rejected Alternative:** Putting the texture on the game's own background images. Each of them would have to be restored exactly, and the game reuses these pages.
+
+**How to Revert / Tune:** `Size` in `src/LithiumGameplay.Core/GradientImage.cs`. The smallest page size that gets a gradient is at the top of `src/LithiumGameplay/GradientLayer.cs`.
+
+## 45. Any color, but always readable
+
+**Date / Task:** 2027-01-01, menu themes in Settings > Misc.
+
+**Question:** Players can choose any color. What happens when text would be hard to read on it?
+
+**Chosen Answer & Reasoning:** The add-on adjusts the other colors, and the chosen color only when nothing else helps.
+
+- One or two colors become a full set of tones with a text contrast of at least 4.5.
+- Bright colors get dark text. Orange and red text gets darker there, and brighter on dark colors.
+- A gradient between a dark and a bright color is pulled to one side, because one text color has to work on all of it.
+- Lithium Dark keeps the exact colors of v1.1.2. 2.8 million random colors gave the same result in the old and the new code.
+- A broken color in the settings file leads to Lithium Dark and one line in the log.
+
+**Rejected Alternative:** A fixed list of safe colors. It is simpler, but then "custom" would not be true.
+
+**How to Revert / Tune:** The contrast values are at the top of `src/LithiumGameplay.Core/ThemeTones.cs` and `src/LithiumGameplay.Core/MenuColors.cs`. The presets are in `src/LithiumGameplay.Core/ThemePresets.cs`.
 
 ## 46. The new version swaps itself in
 

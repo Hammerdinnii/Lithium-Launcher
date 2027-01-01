@@ -87,7 +87,7 @@ The event applies more than colors. It also resets what the game changed on a la
 
 ## The color rules
 
-They are in `src/LithiumGameplay.Core/DarkTheme.cs` and have unit tests.
+They are in `src/LithiumGameplay.Core/MenuColors.cs` and have unit tests. The numbers below are for Lithium Dark. Other themes use the same rules with their own tones, see "Themes with your own colors".
 
 - **Surfaces** change only when their saturation is at most 0.14 and their brightness is at least 0.72.
 - **Text** changes only when its saturation is at most 0.18 and its brightness is at most 0.55.
@@ -97,8 +97,64 @@ They are in `src/LithiumGameplay.Core/DarkTheme.cs` and have unit tests.
 - **Accent surfaces** and backgrounds with a colored gradient stay as they are.
 - **Buttons** are judged as a whole. Dark text stays dark on a colored button. A light button whose colored text would be unreadable on dark keeps its light look.
 
+## Settings > Misc in the watch
+
+The theme controls sit at the top of this page. All names below were read from the running game.
+
+| Level | Object | Parts that matter |
+| --- | --- | --- |
+| Menu root | `[WatchMenuRRUIRoot]` | `PaletteTheme`, a world-space `Canvas`, `FastGraphicRaycaster` |
+| Page holder | `Router` | `RRUI.Data.Router` |
+| Page | `Page: (Watch_Settings_Page_Misc_Tab)(Clone)` | `PooledObject`, so the game keeps and reuses it |
+| Scroll area | `[ScrollViewVertical]`, then `Viewport` | `ScrollRect`, `RectMask2D` |
+| List | `Content - Drop Components Here` | `VerticalLayoutGroup`, `ContentSizeFitter` |
+| Group | `[PanelVertical] MiscSettings` | A header and a column of cards |
+| Card | `BackupRoomSaves [Switch]` | `SurfaceTheme` with `LineColor` as the border and `HighlightSolid` inside |
+
+The native controls that serve as patterns:
+
+| Control | Found by |
+| --- | --- |
+| Switch | `SwitchTheme` with a `MultiGraphicButton` |
+| Text button | `ButtonTheme` of the type `Secondary` |
+| Chip, one choice of several | `ToggleTheme` of the type `Chips`, from the tab bar of the same page |
+| Texts | `LabelTheme` with `MainPrimary` and `MainSecondary` |
+
+The add-on copies them and keeps only the drawing and theme parts. The parts that read or write game settings are removed from the copies before they become active, so a copied switch cannot change a setting of the game.
+
+- **When:** the add-on watches the number of pages below each live `Router`. A new Misc page gets the section before it is drawn. Nothing searches the whole scene.
+- **Only once:** each page is handled once, and an older section with the same name is removed first. Reopening Settings and changing tabs kept it at one section. A new room builds a new watch, and that one gets its own section.
+- **Texts:** a copied label gets its old text back when it becomes active. The texts are therefore set after that.
+- **Pointer:** the controls answer to the same `FastGraphicRaycaster` as the native switch next to them. The mouse and the VR hands both use it.
+
+## Gradients without a shader
+
+| Way | Result |
+| --- | --- |
+| A small texture on an extra `Image` | Works, also with rounded corners. This one is used. |
+| The game's own `RRUI.UIGradient` on an extra `Image` | Stayed white |
+| A new shader | Not possible without files built in Unity |
+
+The texture is 128 x 128 and is made once per theme. The layer is the first child of the page background, takes no clicks, and is ignored by the page layout. The original background is not touched, so switching off only has to delete the layer, the sprite, and the texture.
+
+Three places need more than that:
+
+- **Home** has two fades above the background, `Image - MainGradient` and `Image - FadeGradient`. They are hidden while a gradient is on.
+- **Profile** draws its background in a mask that scrolls. Its layer has the size of the whole page and stays in place while the page scrolls. Dark solid colors use a layer there too, because the picture behind the mask would hide the color.
+- **Messages** is one of the older 3D screens and has no page background of this kind. It stays as it is.
+
+## Themes with your own colors
+
+`ThemeTones` makes a full set of tones from one or two colors: page, cards, buttons, states under the mouse, and text. The rules are the same for every color:
+
+- Text has a contrast of at least 4.5 to all backgrounds of the theme. A gradient that is too bright for light text is dimmed.
+- On bright colors the text becomes dark, and warm text gets darker instead of brighter.
+- A light layer under the mouse becomes a dark one when light would make the title hard to read.
+- Lithium Dark does not use these formulas. It keeps the exact colors of v1.1.2.
+
 ## Known limits
 
 - The Maker Pen menu was checked by placing it in front of the camera, not by holding the pen.
-- VR was not tested. The same palette is used there.
+- VR was not tested. The same palette and the same controls are used there.
+- On pure white, buttons keep the weaker highlight of the game, because nothing about them changes.
 - Event, club, and chat pages were checked without content, because there was none on the account.

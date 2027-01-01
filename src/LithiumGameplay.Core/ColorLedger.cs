@@ -2,31 +2,31 @@ namespace LithiumGameplay;
 
 public sealed class ColorLedger
 {
-    private readonly Dictionary<int, (ThemeColor Original, ThemeColor Dark)> _entries = new();
+    private readonly Dictionary<int, (ThemeColor Original, ThemeColor Themed)> _entries = new();
 
     public int Count => _entries.Count;
 
-    public void Record(int instance, ThemeColor original, ThemeColor dark)
+    public void Record(int instance, ThemeColor original, ThemeColor themed)
     {
-        if (!original.Matches(dark))
+        if (!original.Matches(themed))
         {
-            _entries[instance] = (_entries.TryGetValue(instance, out var known) && known.Dark.Matches(original) ? known.Original : original, dark);
+            _entries[instance] = (_entries.TryGetValue(instance, out var known) && known.Themed.Matches(original) ? known.Original : original, themed);
         }
     }
 
     public ThemeColor? OriginalOf(int instance, ThemeColor current) =>
-        _entries.TryGetValue(instance, out var entry) && entry.Dark.Matches(current) ? entry.Original : null;
+        _entries.TryGetValue(instance, out var entry) && entry.Themed.Matches(current) ? entry.Original : null;
 
-    public ThemeColor Switch(int instance, bool isDark, ThemeColor before, ThemeColor fromPalette, bool isOwnText)
+    public ThemeColor Switch(int instance, MenuColors? theme, ThemeColor before, ThemeColor fromPalette, bool isOwnText)
     {
-        if (!isDark)
+        if (theme is null)
         {
             return OriginalOf(instance, before) ?? (isOwnText ? before : fromPalette);
         }
 
-        var dark = isOwnText ? DarkTheme.Text(before) : fromPalette;
-        Record(instance, before, dark);
-        return dark;
+        var themed = isOwnText ? theme.Text(before) : fromPalette;
+        Record(instance, before, themed);
+        return themed;
     }
 
     public int Prune(Func<int, bool> isAlive)

@@ -94,7 +94,7 @@ public sealed class Hud : MonoBehaviour
             return;
         }
 
-        var lines = HudContent.Build(_config!(), _rooms.Current, _timer, _settings!.Names, DarkMode.IsOn);
+        var lines = HudContent.Build(_config!(), _rooms.Current, _timer, _settings!.Names, MenuTheme.IsOn);
         var before = (GUI.matrix, GUI.color);
         try
         {
@@ -119,7 +119,7 @@ public sealed class Hud : MonoBehaviour
                 }
                 else if (line.Tone == HudTone.Switch && area.Contains(mouse / scale))
                 {
-                    DarkMode.Toggle();
+                    MenuTheme.Toggle();
                     input.Use();
                 }
 
