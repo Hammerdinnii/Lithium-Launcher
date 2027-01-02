@@ -192,19 +192,21 @@ Client v1.2.0 with menu themes and one-click launcher updates.
 
 ## Milestone 19
 
-Sign-up in the launcher and an automatic speedrun timer. Not released yet.
+Client v1.3.0 with sign-up in the launcher and an automatic speedrun timer.
 
+- The launcher and the add-on `LithiumGameplay` both have version 1.3.0.
 - **Create account** opens a panel in the launcher. It shows mistakes before sending, counts down after too many tries, and gives the eight recovery codes. They stay hidden until **Show Codes** is clicked. **Copy All Codes** and **Save Backup .txt** work without showing them. [`docs/register-api.md`](docs/register-api.md) describes the request.
 - The Live card also links to `/rooms` and `/leaderboards`.
 - The F8 overlay names the current activity. Its timer starts in quests and on the Stunt Runner course, and stops in the Dorm, the Rec Center, or any other room.
 - F11 saves a best time and takes it back. F6 or a click switches the automatic timer.
 - The sign-up was tested against the real server code on the PC, and with a refused name against the live server.
-- The timer was tested in the game in Screen Mode, with empty scenes that carry the real names and with the real first scene of the Golden Trophy quest.
-- 1,440 tests.
+- The timer was tested in the game in Screen Mode, in Golden Trophy joined through the live server. It stops when the loading screen starts on the way out. The Stunt Runner lobby was joined too and is not timed.
+- The theme page in the watch was tested again with this version.
+- 1,445 tests.
 
 ## Not tested yet
 
-- The speedrun timer in a quest that was joined through the server. Steam was offline on the test PC, so no room could be joined.
+- The speedrun timer in a quest that is played to the end, and on the Stunt Runner course joined through the server.
 - A sign-up on the live server that makes a real account.
 - VR with a headset.
 - Typing a Steam Guard code with a real account. The real sign-in was approved on the phone.
