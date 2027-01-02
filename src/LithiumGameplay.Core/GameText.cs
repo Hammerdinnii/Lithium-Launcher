@@ -27,6 +27,8 @@ public static class GameText
             : string.Create(CultureInfo.InvariantCulture, $"{minutes}:{seconds:00}.{tenths % 10}");
     }
 
+    public static string LongClock(TimeSpan time) => time < TimeSpan.FromMinutes(10) ? $"0{Clock(time)}" : Clock(time);
+
     public static string ShortClock(TimeSpan time) => Clock(time)[..^2];
 
     private static bool IsVisible(char character) =>

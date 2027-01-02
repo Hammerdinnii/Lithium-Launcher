@@ -1,5 +1,7 @@
 namespace LithiumGameplay;
 
+public readonly record struct TimerState(TimeSpan Saved, TimeSpan? StartedAt);
+
 public sealed class MatchTimer
 {
     private readonly Func<TimeSpan> _clock;
@@ -14,17 +16,34 @@ public sealed class MatchTimer
 
     public bool HasTime => IsRunning || _saved > TimeSpan.Zero;
 
+    public TimerState State
+    {
+        get => new(_saved, _startedAt);
+        set => (_saved, _startedAt) = (value.Saved, value.StartedAt);
+    }
+
     public void Toggle()
     {
         if (IsRunning)
         {
-            _saved = Elapsed;
-            _startedAt = null;
+            Stop();
         }
         else
         {
             _startedAt = _clock();
         }
+    }
+
+    public void Stop()
+    {
+        _saved = Elapsed;
+        _startedAt = null;
+    }
+
+    public void Restart()
+    {
+        _saved = TimeSpan.Zero;
+        _startedAt = _clock();
     }
 
     public void Reset()

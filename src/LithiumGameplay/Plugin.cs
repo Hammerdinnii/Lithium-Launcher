@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace LithiumGameplay;
 
-[BepInPlugin(Id, "LithiumGameplay", "1.2.0")]
+[BepInPlugin(Id, "LithiumGameplay", "1.3.0")]
 [BepInDependency("net.rec.plugin", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
@@ -75,10 +75,13 @@ internal sealed class HudSettings
         TimerKey = ReadKey(config, "Start or stop the timer", KeyCode.F9);
         ResetKey = ReadKey(config, "Reset the timer", KeyCode.F10);
         ThemeKey = ReadKey(config, "Switch dark menus on or off", KeyCode.F7);
+        AutoTimerKey = ReadKey(config, "Switch the auto speedrun timer on or off", KeyCode.F6);
+        FinishKey = ReadKey(config, "Finish the speedrun and save the time", KeyCode.F11);
+        AutoTimer = config.Bind("Timer", "AutoSpeedrunTimer", true, "Starts the timer by itself in a quest or the Stunt Runner course, and stops it when you leave.");
         ShowAtStart = config.Bind("Overlay", "Show at start", false).Value;
         Scale = config.Bind("Overlay", "Scale", 1f, new ConfigDescription("Size of the overlay.", new AcceptableValueRange<float>(0.5f, 3f))).Value;
         Top = config.Bind("Overlay", "Distance from the top", 0.26f, new ConfigDescription("Part of the screen height. The standard value keeps the game's own buttons free.", new AcceptableValueRange<float>(0f, 0.9f))).Value;
-        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString(), ThemeKey.ToString());
+        Names = new HudKeys(ToggleKey.ToString(), TimerKey.ToString(), ResetKey.ToString(), ThemeKey.ToString(), AutoTimerKey.ToString(), FinishKey.ToString());
     }
 
     public KeyCode ToggleKey { get; }
@@ -88,6 +91,12 @@ internal sealed class HudSettings
     public KeyCode ResetKey { get; }
 
     public KeyCode ThemeKey { get; }
+
+    public KeyCode AutoTimerKey { get; }
+
+    public KeyCode FinishKey { get; }
+
+    public ConfigEntry<bool> AutoTimer { get; }
 
     public bool ShowAtStart { get; }
 

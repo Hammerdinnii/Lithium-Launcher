@@ -2,6 +2,7 @@ using System.Diagnostics;
 using BepInEx.Logging;
 using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace LithiumGameplay;
 
@@ -14,6 +15,7 @@ public sealed class Hud : MonoBehaviour
     private const float RowHeight = 21f;
     private const float ClockHeight = 32f;
     private const float SwitchHeight = 30f;
+    private const float TextRoom = 4f;
 
     private static readonly Stopwatch Time = Stopwatch.StartNew();
     private static readonly Color Background = new(0.05f, 0.06f, 0.08f, 0.86f);
@@ -24,11 +26,13 @@ public sealed class Hud : MonoBehaviour
     private static Func<GameplayConfig?>? _config;
     private static ManualLogSource? _log;
 
-    private readonly MatchTimer _timer = new(() => Time.Elapsed);
+    private readonly SpeedrunTimer _speedrun = new(new MatchTimer(() => Time.Elapsed), new PersonalBests(PersonalBests.DefaultPath), isOn: false);
     private readonly RoomTracker _rooms = new();
     private GUIStyle? _style;
     private double _nextRoomCheck;
+    private int _scene;
     private bool _isVisible;
+    private bool _ignoresScenes;
     private int _failures;
 
     public Hud(IntPtr pointer)
@@ -44,11 +48,13 @@ public sealed class Hud : MonoBehaviour
     public void Awake() => Guard(() =>
     {
         FindRoom();
-        _isVisible = _settings!.ShowAtStart;
+        _speedrun.IsOn = _settings!.AutoTimer.Value;
+        _isVisible = _settings.ShowAtStart;
     });
 
     public void Update() => Guard(() =>
     {
+        FollowScene();
         if (Input.GetKeyDown(_settings!.ToggleKey))
         {
             _isVisible = !_isVisible;
@@ -56,12 +62,24 @@ public sealed class Hud : MonoBehaviour
 
         if (Input.GetKeyDown(_settings.TimerKey))
         {
-            _timer.Toggle();
+            _speedrun.StartOrStop();
         }
 
         if (Input.GetKeyDown(_settings.ResetKey))
         {
-            _timer.Reset();
+            _speedrun.Reset();
+        }
+
+        if (Input.GetKeyDown(_settings.AutoTimerKey))
+        {
+            SwitchAutoTimer();
+        }
+
+        if (Input.GetKeyDown(_settings.FinishKey) && _speedrun.CanFinish)
+        {
+            _log!.LogInfo(_speedrun.FinishOrUndo() is { } result
+                ? $"Speedrun finished: {result.Activity.Title}, {GameText.LongClock(result.Time)}, {(result.IsSaved ? "saved as the new best" : result.IsBest ? "a new best that could not be saved" : "not a new best")}."
+                : "The last speedrun result was taken back.");
         }
 
         if (_isVisible && Time.Elapsed.TotalSeconds >= _nextRoomCheck)
@@ -80,6 +98,37 @@ public sealed class Hud : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
+    private void FollowScene()
+    {
+        if (_ignoresScenes)
+        {
+            return;
+        }
+
+        try
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (scene.handle != _scene)
+            {
+                _scene = scene.handle;
+                var name = scene.name;
+                if (_speedrun.EnterScene(name, _scene))
+                {
+                    _log!.LogInfo($"Scene: {_speedrun.Place!.Title} ({name}){(_speedrun.Place.IsTimed && _speedrun.IsOn ? ", speedrun timer started" : "")}.");
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            _ignoresScenes = true;
+            _log?.LogWarning($"The auto speedrun timer is off until the next start, because the current scene could not be read: {exception.Message}");
+        }
+    }
+
+    [HideFromIl2Cpp]
+    private void SwitchAutoTimer() => _settings!.AutoTimer.Value = _speedrun.IsOn = !_speedrun.IsOn;
+
+    [HideFromIl2Cpp]
     private void FindRoom() => _rooms.Update(
         PlayerPrefs.GetString("RL_LastLoadedRoomId", ""),
         PlayerPrefs.GetString("RL_LastLoadedRoomName", ""),
@@ -94,7 +143,7 @@ public sealed class Hud : MonoBehaviour
             return;
         }
 
-        var lines = HudContent.Build(_config!(), _rooms.Current, _timer, _settings!.Names, MenuTheme.IsOn);
+        var lines = HudContent.Build(_config!(), _rooms.Current, _speedrun, _settings!.Names, MenuTheme.IsOn);
         var before = (GUI.matrix, GUI.color);
         try
         {
@@ -117,9 +166,9 @@ public sealed class Hud : MonoBehaviour
                 {
                     Write(line, area);
                 }
-                else if (line.Tone == HudTone.Switch && area.Contains(mouse / scale))
+                else if (line.Action != HudAction.None && area.Contains(mouse / scale))
                 {
-                    MenuTheme.Toggle();
+                    Use(line.Action);
                     input.Use();
                 }
 
@@ -129,6 +178,19 @@ public sealed class Hud : MonoBehaviour
         finally
         {
             (GUI.matrix, GUI.color) = before;
+        }
+    }
+
+    [HideFromIl2Cpp]
+    private void Use(HudAction action)
+    {
+        if (action == HudAction.AutoTimer)
+        {
+            SwitchAutoTimer();
+        }
+        else
+        {
+            MenuTheme.Toggle();
         }
     }
 
@@ -156,7 +218,7 @@ public sealed class Hud : MonoBehaviour
             HudTone.Muted => new Color(0.72f, 0.74f, 0.79f, 1f),
             _ => Color.white
         };
-        GUI.Label(area, line.Text, _style);
+        GUI.Label(new Rect(area.x, area.y - TextRoom, area.width, area.height + TextRoom * 2f), line.Text, _style);
     }
 
     [HideFromIl2Cpp]
