@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LithiumGameplay;
 
-[BepInPlugin(Id, "LithiumGameplay", "1.3.0")]
+[BepInPlugin(Id, "LithiumGameplay", "1.4.0")]
 [BepInDependency("net.rec.plugin", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {

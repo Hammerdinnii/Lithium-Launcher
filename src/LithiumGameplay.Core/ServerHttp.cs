@@ -4,7 +4,7 @@ namespace LithiumGameplay;
 
 public static class ServerHttp
 {
-    public const string UserAgent = "LithiumGameplay/1.3.0";
+    public const string UserAgent = "LithiumGameplay/1.4.0";
 
     public static HttpClient CreateClient()
     {

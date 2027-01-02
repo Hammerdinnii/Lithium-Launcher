@@ -206,8 +206,9 @@ Client v1.3.0 with sign-up in the launcher and an automatic speedrun timer.
 
 ## Milestone 20
 
-Staff panels in the watch, on the branch `feat/watch-misc-staff-panels`. Not released.
+Client v1.4.0 with staff panels in the watch.
 
+- The launcher and the add-on `LithiumGameplay` both have version 1.4.0.
 - Moderators get the **Lithium Moderation Panel** in **Settings > Misc**, and admins also the **Lithium Admin / Dev Panel**. Both are closed at first. Players see the same page as before.
 - The server decides the role. [`docs/staff-api.md`](docs/staff-api.md) describes the requests. The live server has them, and everybody is a player until the server names their account.
 - Every button of both panels was pressed against the real server code on the PC, with one account for each role. All of it worked, and every request a player sent by hand was refused.
