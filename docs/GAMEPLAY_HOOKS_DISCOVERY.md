@@ -139,3 +139,19 @@ The game itself does not use F6. It names F11 only in a sample from the Oculus l
 1. Start the game once, so that BepInEx creates `BepInEx/interop`.
 2. List the types in `BepInEx/interop/*.dll`. They hold all names, types, and method addresses.
 3. Look for the plain-text field names, such as `RewardSelectionId`. Those stay readable, while class names are scrambled again in every build.
+
+## Who is playing
+
+The staff panels need to know which account is playing and who else is in the room. Everything here is only read.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `MKKJLGPDDKJ.MNJIAALEJGP` | `RecNet.Runtime` | Number of the account that is playing, or -1 after a logout |
+| `MKKJLGPDDKJ.PBHJFJIHNMK` | `RecNet.Runtime` | Finds a known account by its number, without asking the server |
+| `DFDECAEJBIO.IFLBINMGADC` | `RecNet.Runtime` | Username of an account |
+| `NOFHIODEAHA.LPEEPHBCCMM` | `RecNet.Runtime` | Whether there is a login. It can stay true after a logout |
+| `NOFHIODEAHA.PCBILGBKEEG` | `RecNet.Runtime` | Makes a short-lived copy of the login: `EKJCBGGAFCG` has the text as UTF-8, `ODCOGNPDKPM` its length. `Dispose` wipes the copy and must be called exactly once |
+| `Player.GetAllPlayers` | `Assembly-CSharp` | Everybody in the room. The game's own moderation page uses it too |
+| `Player.BFDJCMEJFIH` | `Assembly-CSharp` | Account number of a player |
+
+The buffer with the login can be longer than the login itself, so the length must be used.

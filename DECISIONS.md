@@ -567,3 +567,77 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 **Rejected Alternative:** Stopping the clock in the loading scene and starting it again in the next room. The time on the screen would then jump inside a quest.
 
 **How to Revert / Tune:** `StopWhereLeft` in `src/LithiumGameplay.Core/SpeedrunTimer.cs`.
+
+## 54. How the add-on knows who is staff
+
+**Date / Task:** 2027-01-02, staff panels in the watch.
+
+**Question:** How does the add-on find out the role, and what does it do when it is not sure?
+
+**Chosen Answer & Reasoning:** It asks `GET /lithium/staff/me` after each login. Only a complete answer that fits together makes somebody a moderator or an admin. Everything else means player.
+
+- A player gets no panel, no key, and no log line. The page in the watch is the same as before.
+- Whoever was staff in this login is asked about again after such an answer, because a server that restarts can answer 404 for a moment.
+- The account number is checked in every frame, which costs almost nothing. After a logout or an account change the panels are gone at once, and answers that are still on the way are ignored.
+- `LithiumFeatureRegistry` lists every tool with its audience. A tool without an audience is for admins only, and a tool that is not in the list is invisible for everybody.
+- No tool needs a capability yet, because the server has no fixed names for them. Guessing a name would hide tools from real staff.
+
+**Rejected Alternative:** Keeping the last known role while the server is down. A moderator who lost the role could then keep the panel. Nothing in it would work anyway.
+
+**How to Revert / Tune:** `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs` for who sees what. The times are constants at the top of `src/LithiumGameplay.Core/StaffDesk.cs`. To switch everything off, remove `StartStaffMenu` from `src/LithiumGameplay/Plugin.cs`.
+
+## 55. How the add-on reads the login
+
+**Date / Task:** 2027-01-02, staff panels in the watch.
+
+**Question:** How can the add-on prove to the server who is playing, without a patch and without keeping the login around?
+
+**Chosen Answer & Reasoning:** It uses the same method as the game itself. For every request, the game makes a short-lived copy of its login and wipes it afterwards. The add-on does the same for each of its own requests.
+
+- It waits until the first room has loaded, so it never touches the login before the game has set it up.
+- The login is kept in a `SessionToken`, which shows `(hidden)` whenever it is turned into text. If a server answer contains the login, the whole answer is dropped.
+- Requests go to the configured HTTPS address only and never follow a redirect. They use the certificate check of .NET, which the redirector plugin does not turn off.
+
+**Rejected Alternative:** Watching the game's own requests for the login. That needs a Harmony patch, and it would see far more than needed.
+
+**How to Revert / Tune:** `src/LithiumGameplay/GameWorld.cs`. The scrambled names are explained in [`docs/GAMEPLAY_HOOKS_DISCOVERY.md`](docs/GAMEPLAY_HOOKS_DISCOVERY.md).
+
+## 56. What needs a second press
+
+**Date / Task:** 2027-01-02, staff panels in the watch.
+
+**Question:** Which staff buttons ask again?
+
+**Chosen Answer & Reasoning:** Everything that touches another player or the whole server, and everything that deletes something: warn, temporary ban, permanent ban, unban, unlist, clear scores, set the Spotlight, and pause sign-ups. Tokens, items, and the box cap only change the own account, so one press is enough.
+
+- The second press must come within 5 seconds. Under the button, the panel says exactly what will happen, with the name of the player or the room.
+- If the player, the reason, the length, or the room changes in between, it asks again.
+- A second press within 0.35 seconds does not count, because a VR hand can tremble.
+
+**Rejected Alternative:** A window with Yes and No. The game's own dialogs belong to its menu system, and an add-on that adds pages to it can break them.
+
+**How to Revert / Tune:** `Window` and `Tremble` in `src/LithiumGameplay.Core/ConfirmGuard.cs`. In `src/LithiumGameplay.Core/StaffDesk.cs`, `Act` takes `null` instead of a text for a button that should not ask.
+
+## 57. Clearing the own test scores
+
+**Date / Task:** 2027-01-02, staff panels in the watch.
+
+**Question:** The server can clear one room or all rooms. Which one does **Clear My Test Leaderboards** do?
+
+**Chosen Answer & Reasoning:** Only the room you are in, and the panel names it before the second press. Real scores in other rooms stay.
+
+**Rejected Alternative:** All rooms. One wrong press would delete every real score of an admin, and there is no way back.
+
+**How to Revert / Tune:** `ClearMyScores` in `src/LithiumGameplay.Core/StaffDesk.cs`. The request without a room is already there: `ClearOwnScoresAsync(token, null)`.
+
+## 58. Trying the panels before the server is ready
+
+**Date / Task:** 2027-01-02, staff panels in the watch.
+
+**Question:** How can the panels be seen in the game while the server does not have these requests yet?
+
+**Chosen Answer & Reasoning:** With a separate add-on in `eng/StaffPreview` that answers the requests itself. It is never released. `eng/Show-StaffPanels.ps1` installs it, opens the game once, and puts everything back.
+
+**Rejected Alternative:** A hidden setting in the real add-on that changes the role or the server address. Players could find it, and the login could go to a wrong address.
+
+**How to Revert / Tune:** Delete `eng/StaffPreview` and `eng/Show-StaffPanels.ps1`.

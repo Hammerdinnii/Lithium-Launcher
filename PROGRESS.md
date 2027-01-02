@@ -204,8 +204,19 @@ Client v1.3.0 with sign-up in the launcher and an automatic speedrun timer.
 - The theme page in the watch was tested again with this version.
 - 1,445 tests.
 
+## Milestone 20
+
+Staff panels in the watch, on the branch `feat/watch-misc-staff-panels`. Not released.
+
+- Moderators get the **Lithium Moderation Panel** in **Settings > Misc**, and admins also the **Lithium Admin / Dev Panel**. Both are closed at first. Players see the same page as before.
+- The server decides the role. [`docs/staff-api.md`](docs/staff-api.md) describes the requests. The server does not have them yet, so today everybody is a player.
+- [`CLAUDE.md`](CLAUDE.md) has the policy for who may see a new feature.
+- `eng/Show-StaffPanels.ps1` shows the panels in the game with made-up answers.
+- 1,605 tests.
+
 ## Not tested yet
 
+- The staff panels against the real server, and in VR.
 - The speedrun timer in a quest that is played to the end, and on the Stunt Runner course joined through the server.
 - A sign-up on the live server that makes a real account.
 - VR with a headset.
