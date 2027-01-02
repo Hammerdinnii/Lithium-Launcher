@@ -54,6 +54,8 @@ public sealed class MenuTheme : MonoBehaviour
 
     public static bool IsOn => _settings?.IsOn == true;
 
+    internal static List<MiscTemplates> Pages { get; } = new();
+
     public static void Toggle()
     {
         if (_settings is not null)
@@ -284,8 +286,11 @@ public sealed class MenuTheme : MonoBehaviour
     private void AddSection(Transform page)
     {
         var clock = Stopwatch.StartNew();
-        if (ThemeSection.Build(page, IsOn, _settings!.Choice, _settings.Save) is { } section)
+        if (MiscTemplates.Find(page) is { } templates)
         {
+            Pages.RemoveAll(old => !old.IsAlive);
+            Pages.Add(templates);
+            var section = ThemeSection.Build(templates, IsOn, _settings!.Choice, _settings.Save);
             _sections.Add(section);
             _log?.LogInfo($"Settings > Misc: added the Lithium UI Theme section with {section.Controls} controls, in {clock.Elapsed.TotalMilliseconds:0} ms.");
         }

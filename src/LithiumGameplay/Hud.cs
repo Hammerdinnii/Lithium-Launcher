@@ -18,7 +18,7 @@ public sealed class Hud : MonoBehaviour
     private const float TextRoom = 4f;
 
     private static readonly Stopwatch Time = Stopwatch.StartNew();
-    private static readonly Color Background = new(0.05f, 0.06f, 0.08f, 0.86f);
+    internal static readonly Color Background = new(0.05f, 0.06f, 0.08f, 0.86f);
     private static readonly Color Button = new(0.2f, 0.22f, 0.27f, 0.95f);
     private static readonly Color Brand = new(0.92f, 0.23f, 0.36f, 1f);
 
@@ -129,10 +129,7 @@ public sealed class Hud : MonoBehaviour
     private void SwitchAutoTimer() => _settings!.AutoTimer.Value = _speedrun.IsOn = !_speedrun.IsOn;
 
     [HideFromIl2Cpp]
-    private void FindRoom() => _rooms.Update(
-        PlayerPrefs.GetString("RL_LastLoadedRoomId", ""),
-        PlayerPrefs.GetString("RL_LastLoadedRoomName", ""),
-        PlayerPrefs.GetString("RL_LastRoomLoadStartTime", ""));
+    private void FindRoom() => GameWorld.ReadRoom(_rooms);
 
     [HideFromIl2Cpp]
     private void Draw()
@@ -222,7 +219,7 @@ public sealed class Hud : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
-    private static void Fill(Rect area, Color color)
+    internal static void Fill(Rect area, Color color)
     {
         GUI.color = color;
         GUI.DrawTexture(area, Texture2D.whiteTexture);
