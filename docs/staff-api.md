@@ -8,6 +8,8 @@ The add-on `LithiumGameplay` shows two staff panels in the watch, under **Settin
 | `mod` | **Lithium Moderation Panel** |
 | `admin` | **Lithium Moderation Panel** and **Lithium Admin / Dev Panel** |
 
+**Who has which role?** The server reads it from two variables, `LITHIUM_ADMIN_ACCOUNTS` and `LITHIUM_MOD_ACCOUNTS`. Both take account IDs or usernames, separated by commas. Use IDs, because a name can change. With both empty, everybody is a player. A change counts after the server has restarted.
+
 **Hiding a panel protects nothing.** The server must check the role on every single request below, also when the add-on would never send it.
 
 Every request goes to the server address from `BepInEx/config/net.rec.plugin.cfg`, over HTTPS only. It carries the login of the game as `Authorization: Bearer …`. The add-on never follows a redirect, and never saves or logs that login.
@@ -32,7 +34,7 @@ Every request goes to the server address from `BepInEx/config/net.rec.plugin.cfg
 | `role` | Yes | `player`, `mod`, or `admin`, in lower case |
 | `isMod`, `isAdmin` | Yes | Must fit the role. For `admin`, `isMod` may be either |
 | `capabilities` | Yes | List of texts. It may be empty |
-| `accountId` | No | If given, it must be the account that is playing |
+| `accountId` | No | If given, it must be the account that is playing. The server leaves it out for players |
 | `username` | No | Not used yet |
 
 The add-on asks once after each login, and staff every 5 minutes again. **Everything else than a complete and matching answer means `player`:** no panels, no keys, no log lines.
@@ -69,11 +71,13 @@ The add-on asks once after each login, and staff every 5 minutes again. **Everyt
 | `POST /lithium/admin/players/unban` | `{ "targetUsername" }` |
 | `POST /lithium/admin/signups/toggle` | `{ "paused" }` |
 
+A grant is at most 100,000 tokens. Nobody can act on their own rank or a higher one: moderators only on players, and admins on players and moderators.
+
 Fields with `?` are left out when they have no value. Without `targetUsername`, an admin request is for the caller's own account. `itemId` is sent back as the same type, number or text, that the list had.
 
 ## Answers
 
-The server side was not finished when this was written, so the add-on accepts more than one spelling. Please use the first one.
+The server uses the first spelling. The add-on was written before the server was ready and also accepts the others.
 
 **Status**
 
@@ -98,7 +102,7 @@ The last two are only for admins. An optional list `activities` with `key` and `
 ```
 
 ```json
-{ "items": [{ "itemId": "hat-1", "name": "Red Hat" }] }
+{ "items": [{ "itemId": "avatar:hat-1", "name": "Red Hat" }] }
 ```
 
 **Actions.** Any `2xx` counts as done. An optional `message` is shown in the panel.
@@ -109,10 +113,10 @@ If an action gets no answer within 10 seconds, the panel says that it may or may
 
 ## Capabilities
 
-Each tool is registered in `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs` with its audience and, if wanted, the name of a capability. So far no tool needs one, because the server has no fixed names for them yet. To require one, add its name there:
+Each tool is registered in `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs` with its audience and, if wanted, the name of a capability. So far no tool needs one, and the role decides. The server sends one name for each tool, such as `mod.players.warn`. To require one, add its name there:
 
 ```csharp
-registry.Register(TempBanPlayer, FeatureAudience.Mod, "players.temp-ban");
+registry.Register(TempBanPlayer, FeatureAudience.Mod, "mod.players.temp-ban");
 ```
 
 The tool then only shows when the role is high enough **and** `capabilities` has exactly that text.
@@ -133,4 +137,4 @@ The tool then only shows when the role is high enough **and** `capabilities` has
 
    No request leaves your PC for the staff tools. The rest of the game uses its normal server.
 
-3. **With the real server.** Once the server has these requests, use one account of each role. Also try a request by hand as a player. It must be refused.
+3. **With the real server.** Sign up an account for each role, put the IDs into the two variables, and restart the server. Also try a request by hand as a player. It must be refused.

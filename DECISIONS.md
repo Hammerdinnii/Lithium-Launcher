@@ -580,7 +580,7 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 - Whoever was staff in this login is asked about again after such an answer, because a server that restarts can answer 404 for a moment.
 - The account number is checked in every frame, which costs almost nothing. After a logout or an account change the panels are gone at once, and answers that are still on the way are ignored.
 - `LithiumFeatureRegistry` lists every tool with its audience. A tool without an audience is for admins only, and a tool that is not in the list is invisible for everybody.
-- No tool needs a capability yet, because the server has no fixed names for them. Guessing a name would hide tools from real staff.
+- No tool needs a capability, so the role alone decides. The server had no fixed names when this was written. It sends some now, and they can be required later.
 
 **Rejected Alternative:** Keeping the last known role while the server is down. A moderator who lost the role could then keep the panel. Nothing in it would work anyway.
 

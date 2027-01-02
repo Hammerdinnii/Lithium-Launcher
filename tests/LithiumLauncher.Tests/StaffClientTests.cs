@@ -86,6 +86,28 @@ public sealed class StaffClientTests
         Assert.Equal(new StaffCheckResult(StaffCheck.Player, null, default), await CheckAsync());
     }
 
+    // Word for word what the server sends.
+    [Fact]
+    public async Task TheAnswersOfTheRealServerAreUnderstood()
+    {
+        _http.Json(Me, """{"role":"player","isMod":false,"isAdmin":false,"capabilities":[]}""");
+        Assert.Equal(new StaffCheckResult(StaffCheck.Player, null, default), await CheckAsync());
+
+        _http.Json(Me, """{"role":"mod","isMod":true,"isAdmin":false,"accountId":42,"username":"Mod_Mia","capabilities":["misc.mod-panel","mod.status"]}""");
+        Assert.Equal(StaffRole.Mod, (await Client().CheckAsync(Token, Account)).Identity?.Role);
+
+        _http.Json(Server + "lithium/admin/status", """{"onlinePlayers":0,"totalAccounts":6,"spotlight":"Soccer","signupsPaused":false,"emailConfigured":false,"activities":[{"key":"lost-skulls","title":"The Isle of Lost Skulls"}]}""");
+        var status = (await Client().GetAdminStatusAsync(Token)).Value!;
+        Assert.Equal((0, 6, "Soccer", false, false), (status.Online, status.Accounts, status.Spotlight, status.SignUpsPaused, status.HasEmail));
+        Assert.Equal(new SpotlightChoice("lost-skulls", "The Isle of Lost Skulls"), Assert.Single(status.Activities));
+
+        _http.Json(Server + "lithium/mod/players/search?q=target", """{"players":[{"accountId":7,"username":"Target_Tom","role":"player","isBanned":false}]}""");
+        Assert.Equal(new StaffTarget("Target_Tom", 7), Assert.Single((await Client().SearchPlayersAsync(Token, "target")).Value!));
+
+        _http.Json(Server + "lithium/admin/items/quick-list?q=hat&limit=20&offset=0", """{"items":[{"itemId":"avatar:a1,b2,,","name":"Bucket Hat"}]}""");
+        Assert.Equal(new StaffItem("avatar:a1,b2,,", "Bucket Hat"), Assert.Single((await Client().GetItemsAsync(Token, "hat", 0)).Value!));
+    }
+
     [Theory]
     [MemberData(nameof(BrokenAnswers))]
     public async Task AnAnswerThatMakesNoSenseMeansPlayer(string json)
