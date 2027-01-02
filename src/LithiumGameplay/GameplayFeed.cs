@@ -1,4 +1,3 @@
-using System.Net;
 using BepInEx.Logging;
 
 namespace LithiumGameplay;
@@ -13,14 +12,7 @@ internal sealed class GameplayFeed
     public GameplayFeed(Uri server, ManualLogSource log)
     {
         _log = log;
-        var http = new HttpClient(new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.None
-        });
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("LithiumGameplay/1.3.0");
-        _client = new GameplayConfigClient(http, server);
+        _client = new GameplayConfigClient(ServerHttp.CreateClient(), server);
     }
 
     public GameplayConfig? Current => _client.Current;

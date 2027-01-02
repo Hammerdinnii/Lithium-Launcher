@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Unity.IL2CPP;
@@ -5,7 +6,7 @@ using UnityEngine;
 
 namespace LithiumGameplay;
 
-[BepInPlugin(Id, "LithiumGameplay", "1.3.0")]
+[BepInPlugin(Id, "LithiumGameplay", "1.4.0")]
 [BepInDependency("net.rec.plugin", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
@@ -19,10 +20,12 @@ public sealed class Plugin : BasePlugin
         try
         {
             var settings = new HudSettings(Config);
-            var feed = StartFeed();
+            var server = FindServer();
+            var feed = server is null ? null : StartFeed(server);
             Hud.Connect(settings, () => feed?.Current, Log);
             AddComponent<Hud>();
             StartMenuTheme(settings);
+            StartStaffMenu(server);
             Log.LogInfo($"Ready. Press {settings.ToggleKey} in the game to show the overlay.");
         }
         catch (Exception exception)
@@ -46,21 +49,45 @@ public sealed class Plugin : BasePlugin
         }
     }
 
+    private void StartStaffMenu(Uri? server)
+    {
+        if (server is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            StaffMenu.Connect(new StaffDesk(new LithiumStaffClient(ServerHttp.CreateClient(), server), new GameWorld(), () => clock.Elapsed), Log);
+            AddComponent<StaffMenu>();
+        }
+        catch (Exception exception)
+        {
+            Log.LogDebug($"The staff tools are off: {exception.Message}");
+        }
+    }
+
     public override bool Unload()
     {
         _closing.Cancel();
         return base.Unload();
     }
 
-    private GameplayFeed? StartFeed()
+    private Uri? FindServer()
     {
         var path = Path.Combine(Paths.ConfigPath, RedirectorSettings);
-        if ((File.Exists(path) ? ServerAddress.Find(File.ReadAllText(path)) : null) is not { } server)
+        var server = File.Exists(path) ? ServerAddress.Find(File.ReadAllText(path)) : null;
+        if (server is null)
         {
             Log.LogWarning("No server address was found, so the overlay only shows its timer.");
-            return null;
         }
 
+        return server;
+    }
+
+    private GameplayFeed StartFeed(Uri server)
+    {
         var feed = new GameplayFeed(server, Log);
         _ = Task.Run(() => feed.RunAsync(_closing.Token));
         return feed;

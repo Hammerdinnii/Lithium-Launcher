@@ -204,8 +204,23 @@ Client v1.3.0 with sign-up in the launcher and an automatic speedrun timer.
 - The theme page in the watch was tested again with this version.
 - 1,445 tests.
 
+## Milestone 20
+
+Client v1.4.0 with staff panels in the watch.
+
+- The launcher and the add-on `LithiumGameplay` both have version 1.4.0.
+- Moderators get the **Lithium Moderation Panel** in **Settings > Misc**, and admins also the **Lithium Admin / Dev Panel**. Both are closed at first. Players see the same page as before.
+- The server decides the role. [`docs/staff-api.md`](docs/staff-api.md) describes the requests. The live server has them, and everybody is a player until the server names their account.
+- Every button of both panels was pressed against the real server code on the PC, with one account for each role. All of it worked, and every request a player sent by hand was refused.
+- [`CLAUDE.md`](CLAUDE.md) has the policy for who may see a new feature.
+- `eng/Show-StaffPanels.ps1` shows the panels in the game with made-up answers.
+- Tried in the game in screen mode. A regular session on the live server showed no staff controls and no errors, and the theme and the timer worked. Both panels worked with the made-up answers.
+- Tried in the game on the live server with a real admin account. Both panels opened, and the status, the item list, the player search and the diagnostics overlay worked. Nothing was changed on the live server.
+- 1,607 tests.
+
 ## Not tested yet
 
+- The staff panels in VR, as a real moderator, and the buttons that change something on the live server.
 - The speedrun timer in a quest that is played to the end, and on the Stunt Runner course joined through the server.
 - A sign-up on the live server that makes a real account.
 - VR with a headset.

@@ -54,7 +54,7 @@ public sealed class GameplayConfigClient
                 return ConfigRefresh.Unavailable;
             }
 
-            var config = GameplayConfigParser.Parse(await ReadAsync(response, deadline.Token).ConfigureAwait(false));
+            var config = GameplayConfigParser.Parse(await ServerHttp.ReadAsync(response, MaxBytes, deadline.Token).ConfigureAwait(false));
             _tag = response.Headers.ETag;
             _current = config;
             return ConfigRefresh.Updated;
@@ -64,24 +64,5 @@ public sealed class GameplayConfigClient
             cancellationToken.ThrowIfCancellationRequested();
             return ConfigRefresh.Unavailable;
         }
-    }
-
-    private static async Task<ReadOnlyMemory<byte>> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[8 * 1024];
-        int read;
-        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
-        {
-            if (buffer.Length + read > MaxBytes)
-            {
-                throw new IOException("The gameplay config is too large.");
-            }
-
-            buffer.Write(chunk, 0, read);
-        }
-
-        return buffer.ToArray();
     }
 }

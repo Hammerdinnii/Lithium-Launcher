@@ -74,7 +74,7 @@ The game starts with the account that belongs to your Steam account. To use your
 
 **Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created. If you chose your own folder and it also holds something else, such as another game, the launcher names it and deletes nothing. Mods and other files you put inside the game's own folders are deleted.
 
-**Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off. For your own colors and gradients, open the watch and go to **Settings > Misc**.
+**Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off. For your own colors and gradients, open the watch and go to **Settings > Misc**. After you sign in to the game, the add-on asks the LithiumRR server whether your account belongs to a moderator or an admin. It uses your game login for that, over HTTPS, and never saves or logs it.
 
 **Speedrun timer.** From version 1.3.0, the F8 overlay starts its timer by itself when you enter a quest or the Stunt Runner course, and stops it when you leave. Press F11 when you finish to save your time, and F11 again to take it back. Your best time is shown next to the timer as `PB`. F6 switches the automatic timer on or off. The times are only on your PC, in `%LOCALAPPDATA%\LithiumRR\splits.json`.
 
@@ -150,7 +150,7 @@ A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Pu
 
 ### Offer a game add-on
 
-1. Raise the version in `LithiumGameplay.csproj`, `Plugin.cs`, and `GameplayFeed.cs`, so that it matches the release and the server's list.
+1. Raise the version in `LithiumGameplay.csproj`, `Plugin.cs`, and `ServerHttp.cs`, so that it matches the release and the server's list.
 2. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
 3. Upload that file to a draft release before you push its tag, as described above.
 4. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.
@@ -183,7 +183,7 @@ It builds two versions of a preview and opens the older one. The release it find
 | --- | --- |
 | `src/LithiumLauncher.Core` | Settings, downloads, verification, setup, launch, and diagnostics |
 | `src/LithiumLauncher.App` | The Avalonia desktop app |
-| `src/LithiumGameplay.Core` | The live info from the server, the timer, the overlay text, and the dark menu colors |
+| `src/LithiumGameplay.Core` | The live info from the server, the timer, the overlay text, the dark menu colors, and the logic of the staff panels |
 | `src/LithiumGameplay` | The game add-on. Not part of the solution, because it needs files from the installed game |
 | `tests` | Unit, redaction, setup, update, and window tests, and the update preview |
 | `manifests` | Pinned components and server defaults |

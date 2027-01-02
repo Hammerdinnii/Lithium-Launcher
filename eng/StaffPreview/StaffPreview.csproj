@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <AssemblyName>LithiumStaffPreview</AssemblyName>
+    <RootNamespace>LithiumStaffPreview</RootNamespace>
+    <DebugType>none</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=/eng/</PathMap>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <GameDirectory Condition="'$(GameDirectory)' == ''">$(LOCALAPPDATA)/LithiumRR/Game</GameDirectory>
+    <GameLibraries>$(GameDirectory)/BepInEx</GameLibraries>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/LithiumGameplay/LithiumGameplay.csproj" Private="false" />
+    <Reference Include="$(GameLibraries)/core/BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/core/BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/core/Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/Il2Cppmscorlib.dll" Private="false" />
+    <Reference Include="$(GameLibraries)/interop/UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+</Project>

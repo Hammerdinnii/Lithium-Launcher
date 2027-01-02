@@ -1,18 +1,16 @@
 using System.Globalization;
 using System.Text.Json;
+using static LithiumGameplay.JsonFields;
 
 namespace LithiumGameplay;
 
 public static class GameplayConfigParser
 {
-    private const int MaxItems = 64;
     private const int MaxParameters = 32;
     private const int MaxTitle = 120;
     private const int MaxText = 400;
     private const int MaxUrl = 500;
     private const int MaxMultiplier = 100;
-
-    private static readonly JsonDocumentOptions Options = new() { MaxDepth = 32 };
 
     public static GameplayConfig Parse(ReadOnlyMemory<byte> utf8Json)
     {
@@ -124,40 +122,4 @@ public static class GameplayConfigParser
             ? string.Create(CultureInfo.InvariantCulture, $"{title} {multiplier:0.##}×")
             : title;
     }
-
-    private static T[] ReadList<T>(JsonElement? element, Func<JsonElement, T?> read)
-        where T : class => element is { ValueKind: JsonValueKind.Array } values
-            ? values.EnumerateArray().Take(MaxItems).Select(read).OfType<T>().ToArray()
-            : Array.Empty<T>();
-
-    private static JsonElement[] ReadList(JsonElement? element, Func<JsonElement, JsonElement> read) =>
-        element is { ValueKind: JsonValueKind.Array } values ? values.EnumerateArray().Take(MaxItems).Select(read).ToArray() : Array.Empty<JsonElement>();
-
-    private static JsonElement? Get(JsonElement? element, string name) =>
-        element is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty(name, out var found) ? found : null;
-
-    private static bool ReadFlag(JsonElement? element, string name) => Get(element, name) is { ValueKind: JsonValueKind.True };
-
-    private static double? ReadNumber(JsonElement? element, string name) =>
-        Get(element, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;
-
-    private static string? ReadText(JsonElement? element, string name, int maxLength)
-    {
-        if (Get(element, name) is not { ValueKind: JsonValueKind.String } value)
-        {
-            return null;
-        }
-
-        try
-        {
-            return GameText.Clean(value.GetString(), maxLength);
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-    }
-
-    private static DateTimeOffset? ReadDate(JsonElement? element, string name) =>
-        DateTimeOffset.TryParse(ReadText(element, name, 40), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) ? date : null;
 }
