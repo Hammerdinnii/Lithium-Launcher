@@ -52,6 +52,7 @@
         </ScrollViewer>
       </DockPanel>
     </Grid>
+    <views:CreateAccountView DataContext="{Binding Account}" IsVisible="{Binding IsOpen}" />
     <views:ResetPromptView DataContext="{Binding Setup}" IsVisible="{Binding IsConfirmingReset}" />
     <views:SteamPromptView DataContext="{Binding SteamPrompt}" IsVisible="{Binding IsOpen}" />
   </Panel>

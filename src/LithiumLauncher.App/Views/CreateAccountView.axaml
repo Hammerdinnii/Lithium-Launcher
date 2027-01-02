@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LithiumLauncher.App.ViewModels"
+             x:Class="LithiumLauncher.App.Views.CreateAccountView"
+             x:DataType="vm:CreateAccountViewModel">
+  <Border Background="#CC08090B">
+    <Border Classes="card" Width="520" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Panel>
+        <StackPanel x:Name="FormPage" Spacing="14" IsVisible="{Binding IsForm}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Create your LithiumRR account" />
+            <TextBlock Classes="muted" Text="No email required. Separate from your Steam account." />
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Username" FontWeight="Medium" />
+            <TextBox x:Name="UsernameBox" Text="{Binding Username}" MaxLength="40" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Username" />
+            <TextBlock Classes="muted small" Text="3–20 letters, numbers, _ or -. No dots. Everyone can see it." IsVisible="{Binding !HasUsernameProblem}" />
+            <TextBlock Classes="warn small" Text="{Binding UsernameProblem}" IsVisible="{Binding HasUsernameProblem}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Password" FontWeight="Medium" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding Password}" PasswordChar="•" RevealPassword="{Binding IsPasswordShown}" MaxLength="256" IsUndoEnabled="False" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Password" />
+              <Button Grid.Column="1" Content="{Binding PasswordToggle}" Command="{Binding TogglePasswordCommand}" MinWidth="72" AutomationProperties.Name="Show or hide the password" />
+            </Grid>
+            <TextBlock Classes="muted small" Text="8–128 characters. Do not reuse one from another site." IsVisible="{Binding !HasPasswordProblem}" />
+            <TextBlock Classes="warn small" Text="{Binding PasswordProblem}" IsVisible="{Binding HasPasswordProblem}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Confirm password" FontWeight="Medium" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBox Text="{Binding Confirmation}" PasswordChar="•" RevealPassword="{Binding IsConfirmationShown}" MaxLength="256" IsUndoEnabled="False" IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Confirm password" />
+              <Button Grid.Column="1" Content="{Binding ConfirmationToggle}" Command="{Binding ToggleConfirmationCommand}" MinWidth="72" AutomationProperties.Name="Show or hide the confirmed password" />
+            </Grid>
+            <TextBlock Classes="warn small" Text="{Binding ConfirmationProblem}" IsVisible="{Binding HasConfirmationProblem}" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="warn" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
+            <Button Content="Open Sign-in Page" Command="{Binding OpenSignInCommand}" IsVisible="{Binding CanSignIn}" />
+          </StackPanel>
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10" Margin="0,4,0,0">
+            <Button Classes="primary" Content="{Binding SubmitLabel}" Command="{Binding SubmitCommand}" IsDefault="{Binding IsForm}" MinWidth="150" />
+            <Button Grid.Column="1" Content="Cancel" Command="{Binding CloseCommand}" IsCancel="{Binding IsForm}" />
+            <Button Grid.Column="3" Classes="link" Content="Open in Browser" Command="{Binding OpenBrowserCommand}" IsEnabled="{Binding IsEditable}" />
+          </Grid>
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsBrowser}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Continue on the website" />
+            <TextBlock Classes="muted" Text="{Binding Problem}" AutomationProperties.LiveSetting="Assertive" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Classes="primary" Content="Continue in Browser" Command="{Binding OpenBrowserCommand}" IsDefault="{Binding IsBrowser}" />
+            <Button Content="Cancel" Command="{Binding CloseCommand}" IsCancel="{Binding IsBrowser}" />
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel Spacing="16" IsVisible="{Binding IsCodes}">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Save Your Recovery Codes" />
+            <TextBlock Text="{Binding ReadyTitle}" FontWeight="Medium" />
+            <TextBlock Classes="muted" Text="These codes are the only way back in if you forget your password. Each one works once, and they are shown only now." />
+          </StackPanel>
+          <Border Classes="well" Padding="16,12">
+            <ItemsControl ItemsSource="{Binding RecoveryCodes}" AutomationProperties.Name="Recovery codes">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid Columns="2" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <SelectableTextBlock Classes="mono" Text="{Binding}" FontSize="14" LineHeight="28" HorizontalAlignment="Center" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Button Content="{Binding CopyLabel}" Command="{Binding CopyCodesCommand}" MinWidth="140" />
+            <Button Content="Save Backup .txt" Command="{Binding SaveCodesCommand}" />
+          </StackPanel>
+          <TextBlock Classes.warn="{Binding HasSaveFailed}"
+                     Classes.good="{Binding !HasSaveFailed}"
+                     Text="{Binding SaveResult}"
+                     IsVisible="{Binding SaveResult, Converter={x:Static ObjectConverters.IsNotNull}}"
+                     AutomationProperties.LiveSetting="Polite" />
+          <TextBlock Classes="muted" Text="Sign in with your new username and password when you start the game." />
+          <Button Classes="primary" Content="I Saved My Codes — Done" Command="{Binding CloseCommand}" />
+        </StackPanel>
+      </Panel>
+    </Border>
+  </Border>
+</UserControl>

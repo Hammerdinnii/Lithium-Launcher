@@ -82,19 +82,23 @@
     </Border>
 
     <Border Classes="card bar" IsVisible="{Binding Live.IsVisible}">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
-        <TextBlock Text="Live" FontWeight="SemiBold" Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
-        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+      <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="14" RowSpacing="12">
+        <TextBlock Text="Live" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+        <StackPanel Grid.Column="1">
           <TextBlock Text="{Binding Live.Title}" FontWeight="Medium" AutomationProperties.Name="Live news" />
           <TextBlock Classes="muted" Text="{Binding Live.Summary}" IsVisible="{Binding Live.HasSummary}" />
           <TextBlock Classes="muted" Text="{Binding Live.Status}" IsVisible="{Binding Live.HasStatus}" />
-          <StackPanel Orientation="Horizontal" Spacing="16">
-            <Button Classes="link" Content="Terms" Command="{Binding Live.OpenTermsCommand}" />
-            <Button Classes="link" Content="Privacy" Command="{Binding Live.OpenPrivacyCommand}" />
-          </StackPanel>
         </StackPanel>
-        <Button Grid.Column="2" Content="{Binding Live.NewsLabel}" Command="{Binding Live.OpenNewsCommand}" VerticalAlignment="Center" />
-        <Button Grid.Column="3" Content="Create account" Command="{Binding Live.CreateAccountCommand}" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="16" VerticalAlignment="Top">
+          <Button Classes="link" Content="Terms" Command="{Binding Live.OpenTermsCommand}" />
+          <Button Classes="link" Content="Privacy" Command="{Binding Live.OpenPrivacyCommand}" />
+        </StackPanel>
+        <WrapPanel Grid.Row="1" Grid.ColumnSpan="3" ItemSpacing="10" LineSpacing="10">
+          <Button Content="Create account" Command="{Binding Live.CreateAccountCommand}" />
+          <Button Content="{Binding Live.NewsLabel}" Command="{Binding Live.OpenNewsCommand}" />
+          <Button Content="Rooms" Command="{Binding Live.OpenRoomsCommand}" />
+          <Button Content="Leaderboards" Command="{Binding Live.OpenLeaderboardsCommand}" />
+        </WrapPanel>
       </Grid>
     </Border>
 

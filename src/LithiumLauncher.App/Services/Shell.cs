@@ -9,6 +9,8 @@ public interface IShell
 {
     Task<string?> PickFolderAsync(string title, string? startFolder);
 
+    Task<string?> PickSaveFileAsync(string title, string fileName);
+
     Task CopyTextAsync(string text);
 
     void OpenFolder(string path);
@@ -35,6 +37,25 @@ public sealed class DesktopShell(Window window) : IShell
             SuggestedStartLocation = start
         });
         return folders.Count == 0 ? null : folders[0].TryGetLocalPath();
+    }
+
+    public async Task<string?> PickSaveFileAsync(string title, string fileName)
+    {
+        var storage = window.StorageProvider;
+        if (!storage.CanSave)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), fileName);
+        }
+
+        using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = fileName,
+            DefaultExtension = "txt",
+            FileTypeChoices = [FilePickerFileTypes.TextPlain],
+            SuggestedStartLocation = await storage.TryGetWellKnownFolderAsync(WellKnownFolder.Documents)
+        });
+        return file?.TryGetLocalPath();
     }
 
     public async Task CopyTextAsync(string text)

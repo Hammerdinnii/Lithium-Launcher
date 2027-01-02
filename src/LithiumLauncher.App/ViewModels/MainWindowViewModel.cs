@@ -23,8 +23,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Support = new SupportViewModel(services, shell, () => Setup.LastReport);
         Settings = new SettingsViewModel(services, shell, Support);
         Trust = new TrustViewModel(services, shell);
-        var updater = new SelfUpdateViewModel(services, shell, () => Play!.UpdateBlocker);
-        Play = new PlayViewModel(services, Setup, Support, new NoticesViewModel(services, shell, updater), new LiveViewModel(services, shell), () => SelectedPage = Pages!.First(page => page.Content == Setup));
+        var updater = new SelfUpdateViewModel(services, shell, () => Account!.UpdateBlocker ?? Play!.UpdateBlocker);
+        Account = new CreateAccountViewModel(services, shell, () => updater.IsBusy);
+        Play = new PlayViewModel(services, Setup, Support, new NoticesViewModel(services, shell, updater), new LiveViewModel(services, shell, Account.Open), () => SelectedPage = Pages!.First(page => page.Content == Setup));
         Pages =
         [
             new NavigationItem("Play", "IconPlay", Play),
@@ -48,6 +49,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public IReadOnlyList<NavigationItem> Pages { get; }
 
     public PlayViewModel Play { get; }
+
+    public CreateAccountViewModel Account { get; }
 
     public SetupViewModel Setup { get; }
 

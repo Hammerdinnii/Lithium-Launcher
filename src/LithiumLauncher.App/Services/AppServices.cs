@@ -1,5 +1,6 @@
 using LithiumGameplay;
 using LithiumLauncher.Core;
+using LithiumLauncher.Core.Accounts;
 using LithiumLauncher.Core.Components;
 using LithiumLauncher.Core.Configuration;
 using LithiumLauncher.Core.Diagnostics;
@@ -229,6 +230,13 @@ public sealed class AppServices
 
         ApplyConfig();
         ConfigChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<AccountResult> CreateAccountAsync(string username, string password, CancellationToken cancellationToken = default)
+    {
+        var result = await new AccountClient(_statusClient).CreateAsync(Config.ServerUrl, username, password, cancellationToken);
+        Log.Info($"create account: {result.Outcome}");
+        return result;
     }
 
     public async Task<GameplayConfig?> GetGameplayConfigAsync(CancellationToken cancellationToken = default)

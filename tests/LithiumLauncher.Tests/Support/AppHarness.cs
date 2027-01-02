@@ -47,8 +47,25 @@ public sealed class StubShell : IShell
 
     public Task<string?> PickFolderAsync(string title, string? startFolder) => Task.FromResult(FolderToPick);
 
+    public string? FileToSave { get; set; }
+
+    public string? SuggestedFileName { get; private set; }
+
+    public Task<string?> PickSaveFileAsync(string title, string fileName)
+    {
+        SuggestedFileName = fileName;
+        return Task.FromResult(FileToSave);
+    }
+
+    public bool IsClipboardBroken { get; set; }
+
     public Task CopyTextAsync(string text)
     {
+        if (IsClipboardBroken)
+        {
+            throw new InvalidOperationException("The clipboard is busy.");
+        }
+
         Copied = text;
         return Task.CompletedTask;
     }
