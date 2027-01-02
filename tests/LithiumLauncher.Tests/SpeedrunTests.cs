@@ -90,7 +90,7 @@ public sealed class SpeedrunTests : IDisposable
         Assert.True(Enter(run, "dormroom2"));
         Pass(600);
         Assert.False(run.Clock.IsRunning);
-        Assert.Equal(TimeSpan.FromSeconds(95), run.Clock.Elapsed);
+        Assert.Equal(TimeSpan.FromSeconds(90), run.Clock.Elapsed);
         Assert.Equal("GoldenTrophy", run.Activity!.Id);
         Assert.Null(run.Best);
     }
@@ -110,6 +110,89 @@ public sealed class SpeedrunTests : IDisposable
 
         Assert.False(run.Clock.IsRunning);
         Assert.Equal(TimeSpan.FromSeconds(42), run.Clock.Elapsed);
+    }
+
+    [Fact]
+    public void TheWayOutIsNotPartOfTheRun()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Pass(40);
+        Enter(run, "empty");
+        Pass(2);
+        Enter(run, "empty");
+        Pass(3);
+        Enter(run, "reccenter");
+        Pass(60);
+
+        var result = run.FinishOrUndo();
+
+        Assert.Equal(TimeSpan.FromSeconds(40), run.Clock.Elapsed);
+        Assert.Equal(TimeSpan.FromSeconds(40), result!.Time);
+    }
+
+    [Fact]
+    public void FinishingInTheLoadingScreenUsesTheTimeBeforeIt()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Pass(40);
+        Enter(run, "empty");
+        Pass(4);
+
+        Assert.Equal(TimeSpan.FromSeconds(40), run.FinishOrUndo()!.Time);
+
+        Pass(1);
+        Assert.Null(run.FinishOrUndo());
+        Enter(run, "Quest_Foyer");
+        Pass(10);
+        Assert.True(run.Clock.IsRunning);
+        Assert.Equal(TimeSpan.FromSeconds(55), run.Clock.Elapsed);
+    }
+
+    [Fact]
+    public void LoadingScreenInsideAQuestStaysPartOfTheRun()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Pass(40);
+        Enter(run, "empty");
+        Pass(5);
+        Enter(run, "Quest_Hallway1");
+        Pass(10);
+        Enter(run, "reccenter");
+
+        Assert.Equal(TimeSpan.FromSeconds(55), run.Clock.Elapsed);
+    }
+
+    [Fact]
+    public void KeysInTheLoadingScreenWin()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Pass(40);
+        Enter(run, "empty");
+        run.Reset();
+        run.StartOrStop();
+        Pass(50);
+        Enter(run, "reccenter");
+
+        Assert.Equal(TimeSpan.FromSeconds(50), run.Clock.Elapsed);
+    }
+
+    [Fact]
+    public void TimerThatWasStoppedBeforeLeavingKeepsItsTime()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Pass(40);
+        run.StartOrStop();
+        Pass(20);
+        Enter(run, "empty");
+        Pass(5);
+        Enter(run, "reccenter");
+
+        Assert.Equal(TimeSpan.FromSeconds(40), run.Clock.Elapsed);
     }
 
     [Fact]

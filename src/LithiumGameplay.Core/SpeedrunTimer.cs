@@ -13,6 +13,7 @@ public sealed class SpeedrunTimer
     private int? _scene;
     private int? _entrance;
     private bool _isTimed;
+    private TimeSpan? _left;
     private TimerState _beforeFinish;
     private PersonalBest? _replaced;
 
@@ -46,6 +47,7 @@ public sealed class SpeedrunTimer
         var place = GamePlaces.Find(name);
         if (place.Kind == PlaceKind.Between)
         {
+            _left ??= Clock.Elapsed;
             return false;
         }
 
@@ -68,15 +70,17 @@ public sealed class SpeedrunTimer
         }
         else if (before?.IsTimed == true && IsOn && Clock.IsRunning)
         {
-            Clock.Stop();
+            StopWhereLeft();
         }
 
+        _left = null;
         return before?.Id != place.Id;
     }
 
     public void StartOrStop()
     {
         Result = null;
+        _left = null;
         Clock.Toggle();
         _isTimed |= Clock.IsRunning;
     }
@@ -84,6 +88,7 @@ public sealed class SpeedrunTimer
     public void Reset()
     {
         Result = null;
+        _left = null;
         Clock.Reset();
         if (Place?.IsTimed != true)
         {
@@ -110,11 +115,20 @@ public sealed class SpeedrunTimer
         }
 
         _beforeFinish = Clock.State;
-        Clock.Stop();
+        StopWhereLeft();
         var time = new TimeSpan(Clock.Elapsed.Ticks / Step.Ticks * Step.Ticks);
         var (activity, previous) = (Activity!, Best);
         _replaced = _bests.Find(activity.Id);
         var isSaved = PersonalBests.IsBetter(time, previous) && _bests.Set(activity.Id, time);
         return Result = new RunResult(activity, time, previous, isSaved);
+    }
+
+    private void StopWhereLeft()
+    {
+        Clock.Stop();
+        if (_left is { } left && left < Clock.Elapsed)
+        {
+            Clock.State = new TimerState(left, null);
+        }
     }
 }

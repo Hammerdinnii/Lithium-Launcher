@@ -549,3 +549,21 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 **Rejected Alternative:** The add-on's settings file. BepInEx rewrites it, and a reinstall deletes it.
 
 **How to Revert / Tune:** `src/LithiumGameplay.Core/PersonalBests.cs`. Deleting `splits.json` resets all best times.
+
+## 53. When a run ends if the player leaves
+
+**Date / Task:** 2027-01-01, v1.3 test in the real game.
+
+**Question:** At which moment does the timer stop when a player leaves a quest?
+
+**Chosen Answer & Reasoning:** When the game shows its empty loading scene. In a real run through Golden Trophy, the timer only stopped once the Rec Center had loaded, 4.9 seconds after the player left. A time saved with F11 after leaving was therefore too long.
+
+- The overlay remembers the time at the first empty scene. It uses that time if the next room is not part of the quest.
+- If the next room is part of the same quest, the run goes on and the loading screen counts.
+- About 2 seconds of fade-out still count, because the quest scene stays active until the screen is black and the game has disconnected.
+- F11 in the loading screen also uses the time from before it. F9 and F10 still do exactly what they say.
+- The loading screen at the start still counts, about 4.5 seconds on the test computer, because the timer starts as soon as the quest scene is there.
+
+**Rejected Alternative:** Stopping the clock in the loading scene and starting it again in the next room. The time on the screen would then jump inside a quest.
+
+**How to Revert / Tune:** `StopWhereLeft` in `src/LithiumGameplay.Core/SpeedrunTimer.cs`.
