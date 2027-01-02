@@ -25,7 +25,7 @@ The launcher checks these rules before it sends anything:
 
 | Status | What the launcher does |
 | --- | --- |
-| `201` or `200` | Empties the password fields and shows the recovery codes |
+| `201` or `200` | Empties the password fields and offers the recovery codes, hidden at first |
 | `400` | Shows the reason, at the username or password if `field` names one |
 | `409` | Shows that the username is taken |
 | `429` | Shows the reason and counts down |

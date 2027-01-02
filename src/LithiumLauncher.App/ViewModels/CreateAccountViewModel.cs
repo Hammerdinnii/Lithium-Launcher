@@ -25,7 +25,7 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
     private int _waits;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsForm), nameof(IsBrowser), nameof(IsCodes), nameof(RecoveryCodes), nameof(ReadyTitle))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(IsForm), nameof(IsBrowser), nameof(IsCodes), nameof(ShownCodes), nameof(ReadyTitle))]
     private AccountPage _page;
 
     [ObservableProperty]
@@ -77,6 +77,15 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
     private int _secondsToWait;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownCodes), nameof(CodesToggle))]
+    private bool _areCodesShown;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDoneLocked))]
+    [NotifyCanExecuteChangedFor(nameof(FinishCommand))]
+    private bool _hasCodes;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CopyLabel))]
     private bool _isCopied;
 
@@ -123,7 +132,11 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
 
     public string ReadyTitle => _account is null ? "" : $"Welcome, {_account.Username}!";
 
-    public IReadOnlyList<string> RecoveryCodes => _account?.RecoveryCodes ?? [];
+    public IReadOnlyList<string> ShownCodes => AreCodesShown && _account is { } account ? account.RecoveryCodes : [];
+
+    public string CodesToggle => AreCodesShown ? "Hide Codes" : "Show Codes";
+
+    public bool IsDoneLocked => !HasCodes;
 
     public string CopyLabel => IsCopied ? "Copied!" : "Copy All Codes";
 
@@ -173,6 +186,9 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
         Page = AccountPage.Closed;
     }
 
+    [RelayCommand(CanExecute = nameof(HasCodes))]
+    private void Finish() => Close();
+
     [RelayCommand]
     private void OpenBrowser() => OpenWebsite("register");
 
@@ -186,6 +202,13 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
     private void ToggleConfirmation() => IsConfirmationShown = !IsConfirmationShown;
 
     [RelayCommand]
+    private void ToggleCodes()
+    {
+        AreCodesShown = !AreCodesShown;
+        HasCodes |= AreCodesShown;
+    }
+
+    [RelayCommand]
     private async Task CopyCodesAsync()
     {
         if (_account is not { } account)
@@ -197,6 +220,7 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
         {
             await shell.CopyTextAsync(RecoveryCodeFile.FormatCodes(account));
             IsCopied = true;
+            HasCodes = true;
         }
         catch (Exception exception)
         {
@@ -218,6 +242,7 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
             if (await shell.PickSaveFileAsync("Save your recovery codes", RecoveryCodeFile.FindName(account)) is { } path)
             {
                 await RecoveryCodeFile.SaveAsync(path, RecoveryCodeFile.Format(account, Server, DateTimeOffset.Now));
+                HasCodes = true;
                 ShowSaveResult($"Saved as {Path.GetFileName(path)}.", hasFailed: false);
             }
         }
@@ -308,6 +333,8 @@ public sealed partial class CreateAccountViewModel(AppServices services, IShell 
         RefusedPassword = null;
         Problem = null;
         CanSignIn = false;
+        AreCodesShown = false;
+        HasCodes = false;
         IsCopied = false;
         SaveResult = null;
         HasSaveFailed = false;

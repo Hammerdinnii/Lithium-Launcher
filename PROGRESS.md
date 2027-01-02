@@ -194,13 +194,13 @@ Client v1.2.0 with menu themes and one-click launcher updates.
 
 Sign-up in the launcher and an automatic speedrun timer. Not released yet.
 
-- **Create account** opens a panel in the launcher. It shows mistakes before sending, counts down after too many tries, and shows the eight recovery codes with **Copy All Codes** and **Save Backup .txt**. [`docs/register-api.md`](docs/register-api.md) describes the request.
+- **Create account** opens a panel in the launcher. It shows mistakes before sending, counts down after too many tries, and gives the eight recovery codes. They stay hidden until **Show Codes** is clicked. **Copy All Codes** and **Save Backup .txt** work without showing them. [`docs/register-api.md`](docs/register-api.md) describes the request.
 - The Live card also links to `/rooms` and `/leaderboards`.
 - The F8 overlay names the current activity. Its timer starts in quests and on the Stunt Runner course, and stops in the Dorm, the Rec Center, or any other room.
 - F11 saves a best time and takes it back. F6 or a click switches the automatic timer.
 - The sign-up was tested against the real server code on the PC, and with a refused name against the live server.
 - The timer was tested in the game in Screen Mode, with empty scenes that carry the real names and with the real first scene of the Golden Trophy quest.
-- 1,436 tests.
+- 1,440 tests.
 
 ## Not tested yet
 

@@ -66,7 +66,9 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Your Steam sign-in.** Your password and Steam Guard code go straight to [DepotDownloader](https://github.com/SteamRE/DepotDownloader), the open-source tool that downloads the game. The launcher never saves or logs them. DepotDownloader itself writes your account name and a sign-in token to a file for a moment. The launcher overwrites and deletes that file right away, and checks again the next time it starts.
 
-**Your LithiumRR account.** **Create account** on the Play page makes an account on the LithiumRR server. It is separate from your Steam account. Your password goes only to that server, over HTTPS. The launcher never saves or logs it. Afterwards you see eight recovery codes, once. They are the only way back in if you forget your password, so copy them or click **Save Backup .txt**, and keep that file private.
+**Your LithiumRR account.** **Create account** on the Play page makes an account on the LithiumRR server. It is separate from your Steam account. Your password goes only to that server, over HTTPS. The launcher never saves or logs it. Afterwards you get eight recovery codes, once. They are the only way back in if you forget your password. They stay hidden until you click **Show Codes**, and you can copy them or click **Save Backup .txt** without showing them. Keep that file private.
+
+The game starts with the account that belongs to your Steam account. To use your new one, click **Switch Account** in the game, then **+**. Enter your username and password, and click **Play**. Keep **Remember password** on if you do not want to type it every time.
 
 **Support bundles.** The export removes your Windows user name, PC name, folder paths, Rec Room and Steam names, Steam IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
 

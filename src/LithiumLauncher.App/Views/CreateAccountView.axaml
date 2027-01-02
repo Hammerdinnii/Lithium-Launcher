@@ -60,33 +60,41 @@
           <StackPanel Spacing="4">
             <TextBlock Classes="heading" FontSize="20" LineHeight="28" Text="Save Your Recovery Codes" />
             <TextBlock Text="{Binding ReadyTitle}" FontWeight="Medium" />
-            <TextBlock Classes="muted" Text="These codes are the only way back in if you forget your password. Each one works once, and they are shown only now." />
+            <TextBlock Classes="muted" Text="These codes are the only way back in if you forget your password. Each one works once, and you can get them only now." />
           </StackPanel>
           <Border Classes="well" Padding="16,12">
-            <ItemsControl ItemsSource="{Binding RecoveryCodes}" AutomationProperties.Name="Recovery codes">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <UniformGrid Columns="2" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="x:String">
-                  <SelectableTextBlock Classes="mono" Text="{Binding}" FontSize="14" LineHeight="28" HorizontalAlignment="Center" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <Panel MinHeight="112">
+              <StackPanel Spacing="12" VerticalAlignment="Center" IsVisible="{Binding !AreCodesShown}">
+                <TextBlock Classes="muted" Text="Your codes are hidden. You can save them without showing them." TextAlignment="Center" />
+                <Button Content="{Binding CodesToggle}" Command="{Binding ToggleCodesCommand}" HorizontalAlignment="Center" MinWidth="140" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding ShownCodes}" IsVisible="{Binding AreCodesShown}" AutomationProperties.Name="Recovery codes">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <SelectableTextBlock Classes="mono" Text="{Binding}" FontSize="14" LineHeight="28" HorizontalAlignment="Center" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Panel>
           </Border>
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Button Content="{Binding CopyLabel}" Command="{Binding CopyCodesCommand}" MinWidth="140" />
             <Button Content="Save Backup .txt" Command="{Binding SaveCodesCommand}" />
+            <Button Content="{Binding CopyLabel}" Command="{Binding CopyCodesCommand}" MinWidth="140" />
+            <Button Content="{Binding CodesToggle}" Command="{Binding ToggleCodesCommand}" IsVisible="{Binding AreCodesShown}" />
           </StackPanel>
           <TextBlock Classes.warn="{Binding HasSaveFailed}"
                      Classes.good="{Binding !HasSaveFailed}"
                      Text="{Binding SaveResult}"
                      IsVisible="{Binding SaveResult, Converter={x:Static ObjectConverters.IsNotNull}}"
                      AutomationProperties.LiveSetting="Polite" />
-          <TextBlock Classes="muted" Text="Sign in with your new username and password when you start the game." />
-          <Button Classes="primary" Content="I Saved My Codes — Done" Command="{Binding CloseCommand}" />
+          <TextBlock Classes="muted" Text="To use this account, click Switch Account in the game, then +. Enter your new username and password, and click Play." />
+          <Button Classes="primary" Content="I Saved My Codes — Done" Command="{Binding FinishCommand}" />
+          <TextBlock Classes="muted small" Text="Save, copy, or show your codes first." IsVisible="{Binding IsDoneLocked}" />
         </StackPanel>
       </Panel>
     </Border>

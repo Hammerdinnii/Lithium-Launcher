@@ -38,7 +38,12 @@ public sealed class AppAccountTests(HeadlessApp app)
         Assert.DoesNotContain(PasswordBoxes(harness), box => box.Text?.Length > 0);
         Assert.Contains("Save Your Recovery Codes", harness.VisibleText, StringComparison.Ordinal);
         Assert.Contains("Welcome, New_Player-1!", harness.VisibleText, StringComparison.Ordinal);
-        Assert.All(AccountClientTests.Codes, code => Assert.Contains(code, harness.VisibleText, StringComparison.Ordinal));
+        AssertCodes(harness, areShown: false);
+        Assert.Contains("click Switch Account in the game, then +.", harness.VisibleText, StringComparison.Ordinal);
+        harness.Capture("account-codes-hidden");
+
+        account.ToggleCodesCommand.Execute(null);
+        AssertCodes(harness, areShown: true);
         harness.Capture("account-codes");
 
         Assert.Contains("Copy All Codes", ButtonLabels(harness));
@@ -55,10 +60,83 @@ public sealed class AppAccountTests(HeadlessApp app)
         Assert.Contains("Saved as my codes.txt.", harness.VisibleText, StringComparison.Ordinal);
         harness.Capture("account-codes-saved");
 
-        account.CloseCommand.Execute(null);
+        account.FinishCommand.Execute(null);
         Assert.False(account.IsOpen);
-        Assert.Empty(account.RecoveryCodes);
-        Assert.All(AccountClientTests.Codes, code => Assert.DoesNotContain(code, harness.VisibleText, StringComparison.Ordinal));
+        Assert.False(account.AreCodesShown);
+        Assert.Empty(account.ShownCodes);
+        AssertCodes(harness, areShown: false);
+    });
+
+    [Fact]
+    public Task CodesCanBeSavedWithoutShowingThem() => app.RunAsync(async () =>
+    {
+        using var harness = await OpenCodesAsync();
+        var account = harness.Main.Account;
+        Assert.Equal("Show Codes, Save Backup .txt, Copy All Codes, I Saved My Codes — Done", string.Join(", ", ButtonLabels(harness)));
+
+        await account.SaveCodesCommand.ExecuteAsync(null);
+        Assert.False(account.FinishCommand.CanExecute(null));
+        Assert.Null(account.SaveResult);
+
+        harness.Shell.FileToSave = Path.Combine(harness.Workspace.Root, "codes.txt");
+        await account.SaveCodesCommand.ExecuteAsync(null);
+
+        var saved = await File.ReadAllTextAsync(harness.Shell.FileToSave);
+        Assert.All(AccountClientTests.Codes, code => Assert.Contains(code, saved, StringComparison.Ordinal));
+        AssertCodes(harness, areShown: false);
+        harness.Capture("account-codes-hidden-saved");
+        Assert.True(account.FinishCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task CodesCanBeCopiedWithoutShowingThem() => app.RunAsync(async () =>
+    {
+        using var harness = await OpenCodesAsync();
+        var account = harness.Main.Account;
+
+        harness.Shell.IsClipboardBroken = true;
+        await account.CopyCodesCommand.ExecuteAsync(null);
+        Assert.False(account.FinishCommand.CanExecute(null));
+
+        harness.Shell.IsClipboardBroken = false;
+        await account.CopyCodesCommand.ExecuteAsync(null);
+        Assert.Equal(string.Join("\r\n", AccountClientTests.Codes), harness.Shell.Copied);
+        AssertCodes(harness, areShown: false);
+        Assert.True(account.FinishCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task CodesCanBeHiddenAgain() => app.RunAsync(async () =>
+    {
+        using var harness = await OpenCodesAsync();
+        var account = harness.Main.Account;
+        Assert.Contains("Save, copy, or show your codes first.", harness.VisibleText, StringComparison.Ordinal);
+
+        account.ToggleCodesCommand.Execute(null);
+        Assert.Equal("Hide Codes", Assert.Single(ButtonLabels(harness), label => label?.EndsWith("e Codes", StringComparison.Ordinal) == true));
+        Assert.DoesNotContain("Save, copy, or show your codes first.", harness.VisibleText, StringComparison.Ordinal);
+
+        account.ToggleCodesCommand.Execute(null);
+        AssertCodes(harness, areShown: false);
+        Assert.Contains("Show Codes", ButtonLabels(harness));
+        Assert.True(account.FinishCommand.CanExecute(null));
+    });
+
+    [Fact]
+    public Task NextAccountStartsHiddenAgain() => app.RunAsync(async () =>
+    {
+        using var harness = await OpenCodesAsync();
+        var account = harness.Main.Account;
+        account.ToggleCodesCommand.Execute(null);
+        account.FinishCommand.Execute(null);
+
+        account.Open();
+        Fill(account);
+        await account.SubmitCommand.ExecuteAsync(null);
+
+        Assert.True(account.IsCodes);
+        AssertCodes(harness, areShown: false);
+        Assert.False(account.FinishCommand.CanExecute(null));
     });
 
     [Fact]
@@ -362,7 +440,10 @@ public sealed class AppAccountTests(HeadlessApp app)
         harness.Shell.IsClipboardBroken = true;
         await harness.Main.Account.CopyCodesCommand.ExecuteAsync(null);
         _ = harness.VisibleText;
+        AssertInside(harness);
 
+        harness.Main.Account.ToggleCodesCommand.Execute(null);
+        _ = harness.VisibleText;
         AssertInside(harness);
         harness.Capture("account-small-codes");
     });
@@ -377,6 +458,19 @@ public sealed class AppAccountTests(HeadlessApp app)
         Assert.Null(harness.Shell.Opened);
         return harness;
     }
+
+    private static async Task<AppHarness> OpenCodesAsync()
+    {
+        var harness = await OpenAsync();
+        harness.Http.Json(RegisterUrl, AccountClientTests.CreatedJson(), HttpStatusCode.Created);
+        Fill(harness.Main.Account);
+        await harness.Main.Account.SubmitCommand.ExecuteAsync(null);
+        Assert.True(harness.Main.Account.IsCodes);
+        return harness;
+    }
+
+    private static void AssertCodes(AppHarness harness, bool areShown) =>
+        Assert.All(AccountClientTests.Codes, code => Assert.Equal(areShown, harness.VisibleText.Contains(code, StringComparison.Ordinal)));
 
     private static void Fill(CreateAccountViewModel account) =>
         (account.Username, account.Password, account.Confirmation) = ("New_Player-1", Password, Password);

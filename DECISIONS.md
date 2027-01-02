@@ -497,11 +497,12 @@ The checksum is on the same release page as the file. It protects against damage
 - If no clear answer arrives, the launcher does not say that it failed, because the account may exist. It sends the player to the sign-in page.
 - The password fields are emptied as soon as an account is made. Passwords and recovery codes are never logged or saved. The codes only reach a file when the player clicks **Save Backup .txt**.
 - The password only travels over HTTPS and does not follow redirects.
-- The launcher does not update itself while the codes are on the screen, because the server shows them only once.
+- The codes are hidden until the player clicks **Show Codes**, because others may see the screen. Saving and copying work without showing them. **Done** stays locked until the player has shown, copied, or saved them, because the server gives them only once.
+- The launcher does not update itself while that page is open.
 
 **Rejected Alternative:** Saving the codes automatically. Anyone with access to the PC could then take over the account, and the player would not know that the file exists.
 
-**How to Revert / Tune:** `src/LithiumLauncher.Core/Accounts/AccountRules.cs` has the limits and `AccountClient.cs` has the timeout. To go back to the website, let `CreateAccount` in `src/LithiumLauncher.App/ViewModels/LiveViewModel.cs` call `Open(null, "register")`.
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Accounts/AccountRules.cs` has the limits and `AccountClient.cs` has the timeout. `AreCodesShown` and `HasCodes` in `src/LithiumLauncher.App/ViewModels/CreateAccountViewModel.cs` control the hidden codes. To go back to the website, let `CreateAccount` in `src/LithiumLauncher.App/ViewModels/LiveViewModel.cs` call `Open(null, "register")`.
 
 ## 50. Finding out which activity is running
 
