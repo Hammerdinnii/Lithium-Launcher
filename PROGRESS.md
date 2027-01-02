@@ -212,7 +212,8 @@ Staff panels in the watch, on the branch `feat/watch-misc-staff-panels`. Not rel
 - The server decides the role. [`docs/staff-api.md`](docs/staff-api.md) describes the requests. The server does not have them yet, so today everybody is a player.
 - [`CLAUDE.md`](CLAUDE.md) has the policy for who may see a new feature.
 - `eng/Show-StaffPanels.ps1` shows the panels in the game with made-up answers.
-- 1,605 tests.
+- Tried in the game in screen mode. A regular session on the live server showed no staff controls and no errors, and the theme and the timer worked. Both panels worked with the made-up answers.
+- 1,606 tests.
 
 ## Not tested yet
 

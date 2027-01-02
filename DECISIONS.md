@@ -618,6 +618,8 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 
 **How to Revert / Tune:** `Window` and `Tremble` in `src/LithiumGameplay.Core/ConfirmGuard.cs`. In `src/LithiumGameplay.Core/StaffDesk.cs`, `Act` takes `null` instead of a text for a button that should not ask.
 
+**Update, 2027-01-02:** The first try in the game showed the text at the top of the card, out of sight and pushing the button away between the two presses. Only the server status is shown at the top now. Everything else is below the buttons. The rows that open the panels end in `+` and `–`, because the font of the menus has no triangles.
+
 ## 57. Clearing the own test scores
 
 **Date / Task:** 2027-01-02, staff panels in the watch.

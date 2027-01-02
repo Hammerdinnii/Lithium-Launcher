@@ -601,6 +601,16 @@ public sealed class StaffDeskTests
     }
 
     [Fact]
+    public async Task OnlyAStatusIsShownAboveTheButtons()
+    {
+        await BecomeAsync(Admin);
+
+        var cards = StaffPanels.Build(_desk).SelectMany(panel => panel.Cards);
+
+        Assert.Equal(new[] { "Live Server", "Server Status" }, cards.Where(card => card.IsStatus).Select(card => card.Title));
+    }
+
+    [Fact]
     public async Task OpeningAndClosingIsRepeatable()
     {
         await BecomeAsync(Admin);

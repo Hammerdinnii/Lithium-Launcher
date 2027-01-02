@@ -14,7 +14,12 @@ internal sealed class StaffSection
     private const string SectionName = "Lithium Staff Panels";
     private const float CyclerWidth = 280f;
     private const float SearchWidth = 260f;
+    private const float InputButtonWidth = 360f;
     private const float FieldRadius = 20f;
+
+    // The font of the menus has no arrows or triangles.
+    private const string ClosedSign = "+";
+    private const string OpenSign = "\u2013";
 
     private static readonly Color FieldColor = new(0.5f, 0.5f, 0.5f, 0.25f);
 
@@ -98,10 +103,8 @@ internal sealed class StaffSection
     {
         var button = TextButton(_templates, _root.transform, null);
         SizeOf(button).minHeight = RowHeight;
-        var label = button.GetComponentInChildren<TMP_Text>(true);
-        var (closed, open) = HasArrows(label) ? ("\u25b8", "\u25be") : (">", "v");
         OnPress(button, panel.Toggle);
-        _panels.Add(new PanelView(panel, button, TextSetter(button, () => $"{panel.Title} {(panel.IsExpanded() ? open : closed)}")));
+        _panels.Add(new PanelView(panel, button, TextSetter(button, () => $"{panel.Title} {(panel.IsExpanded() ? OpenSign : ClosedSign)}")));
     }
 
     private void BuildBody(PanelView view) => view.Body = Assemble(workshop =>
@@ -119,6 +122,11 @@ internal sealed class StaffSection
             {
                 AddRow(Row(inside, RowHeight), row, updates);
             }
+
+            if (!card.IsStatus)
+            {
+                message.transform.SetAsLastSibling();
+            }
         }
 
         body.transform.SetParent(_root.transform, false);
@@ -128,13 +136,15 @@ internal sealed class StaffSection
 
     private void AddRow(Transform parent, StaffRow row, List<Action> updates)
     {
-        var hasValue = row.Controls.Any(control => control.Part is StaffPart.Value or StaffPart.Input);
+        float? width = row.Controls.Any(control => control.Part == StaffPart.Input) ? InputButtonWidth
+            : row.Controls.Any(control => control.Part == StaffPart.Value) ? CyclerWidth
+            : null;
         foreach (var control in row.Controls)
         {
             switch (control.Part)
             {
                 case StaffPart.Button:
-                    var button = TextButton(_templates, parent, hasValue ? CyclerWidth : null);
+                    var button = TextButton(_templates, parent, width);
                     OnPress(button, control.Press!);
                     Follow(button, control, updates);
                     break;
@@ -219,9 +229,6 @@ internal sealed class StaffSection
         label.gameObject.SetActive(text.Length > 0);
         label.text = text;
     }
-
-    private static bool HasArrows(TMP_Text label) =>
-        label.font is { } font && font != null && font.HasCharacter('\u25b8', true, false) && font.HasCharacter('\u25be', true, false);
 
     private sealed record PanelView(StaffPanel Panel, GameObject Button, Action ShowTitle)
     {

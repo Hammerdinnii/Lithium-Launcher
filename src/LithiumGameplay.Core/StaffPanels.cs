@@ -14,7 +14,8 @@ public sealed record StaffControl(string Feature, StaffPart Part, Func<string> T
 
 public sealed record StaffRow(IReadOnlyList<StaffControl> Controls);
 
-public sealed record StaffCard(string Title, Func<string> Message, IReadOnlyList<StaffRow> Rows);
+// A status is shown above the buttons. Every other message goes below them, so a button never moves away between its two presses.
+public sealed record StaffCard(string Title, Func<string> Message, IReadOnlyList<StaffRow> Rows, bool IsStatus = false);
 
 public sealed record StaffPanel(string Feature, string Title, Func<bool> IsExpanded, Action Toggle, IReadOnlyList<StaffCard> Cards);
 
@@ -82,7 +83,8 @@ public static class StaffPanels
         yield return Cycler(feature, () => desk.Reason, () => desk.MoveReason(-1), () => desk.MoveReason(1));
     }
 
-    private static StaffCard Card(StaffDesk desk, string title, StaffArea area, params StaffRow[] rows) => new(title, () => desk.MessageOf(area), rows);
+    private static StaffCard Card(StaffDesk desk, string title, StaffArea area, params StaffRow[] rows) =>
+        new(title, () => desk.MessageOf(area), rows, area is StaffArea.ModServer or StaffArea.AdminServer);
 
     private static StaffRow Row(params StaffControl[] controls) => new(controls);
 
