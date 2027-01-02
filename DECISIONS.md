@@ -482,3 +482,88 @@ The checksum is on the same release page as the file. It protects against damage
 **Rejected Alternative:** Replacing `SHA256SUMS.txt` after the release. Its attestation would no longer match.
 
 **How to Revert / Tune:** The step "Add the game add-on to the checksums" in `.github/workflows/release.yml`.
+
+## 49. Making an account inside the launcher
+
+**Date / Task:** 2027-01-01, v1.3 launcher and overlay polish.
+
+**Question:** How does a new player make a LithiumRR account without leaving the launcher, and what happens when something goes wrong?
+
+**Chosen Answer & Reasoning:** **Create account** opens a panel over the page. It sends one request to `/launcher/register`, described in [`docs/register-api.md`](docs/register-api.md).
+
+- The launcher checks the same username and password rules as the server before it sends anything. The server still decides.
+- An error about the username or password is shown right at that field. After too many tries, the button counts down.
+- If the server has no such address, one click opens its `/register` page instead.
+- If no clear answer arrives, the launcher does not say that it failed, because the account may exist. It sends the player to the sign-in page.
+- The password fields are emptied as soon as an account is made. Passwords and recovery codes are never logged or saved. The codes only reach a file when the player clicks **Save Backup .txt**.
+- The password only travels over HTTPS and does not follow redirects.
+- The codes are hidden until the player clicks **Show Codes**, because others may see the screen. Saving and copying work without showing them. **Done** stays locked until the player has shown, copied, or saved them, because the server gives them only once.
+- The launcher does not update itself while that page is open.
+
+**Rejected Alternative:** Saving the codes automatically. Anyone with access to the PC could then take over the account, and the player would not know that the file exists.
+
+**How to Revert / Tune:** `src/LithiumLauncher.Core/Accounts/AccountRules.cs` has the limits and `AccountClient.cs` has the timeout. `AreCodesShown` and `HasCodes` in `src/LithiumLauncher.App/ViewModels/CreateAccountViewModel.cs` control the hidden codes. To go back to the website, let `CreateAccount` in `src/LithiumLauncher.App/ViewModels/LiveViewModel.cs` call `Open(null, "register")`.
+
+## 50. Finding out which activity is running
+
+**Date / Task:** 2027-01-01, v1.3 launcher and overlay polish.
+
+**Question:** How does the overlay know that a quest or a Stunt Runner course has started, without patching the game?
+
+**Chosen Answer & Reasoning:** It asks Unity for the active scene and compares its number in every frame. It reads the name only when the number changes.
+
+- The list of scene names comes from the game's own room table in build `20230414`. Unknown scenes get a readable name from their file name.
+- All scenes of one quest count as the same activity, and the empty loading scene counts as nothing. Changing rooms inside a quest therefore never restarts the timer.
+- The Stunt Runner lobby is not timed. Only the course is.
+
+**Rejected Alternative:** `SceneManager.activeSceneChanged`. It worked in a test, but it needs a native callback that must stay alive as long as the game runs. Asking gives the same result with less that can break.
+
+**How to Revert / Tune:** `src/LithiumGameplay.Core/GamePlaces.cs` has the list. `AutoSpeedrunTimer = false` in `BepInEx/config/net.lithiumrr.gameplay.cfg` turns the automatic timer off.
+
+## 51. A best time needs a key press
+
+**Date / Task:** 2027-01-01, v1.3 launcher and overlay polish.
+
+**Question:** When does a time become a personal best?
+
+**Chosen Answer & Reasoning:** When the player presses F11. Pressing it again takes the time back.
+
+The add-on can see that a player left a quest, but not whether they won. If leaving saved the time, giving up after ten seconds would become an unbeatable best. F11 also works after the walk back to the Rec Center, because the timer stops when the player leaves. A time left over from another activity is never saved.
+
+**Rejected Alternative:** Reading the game's own "quest complete" signal. That needs a Harmony patch, and this project has none.
+
+**How to Revert / Tune:** All keys are in `BepInEx/config/net.lithiumrr.gameplay.cfg`. The rules are in `src/LithiumGameplay.Core/SpeedrunTimer.cs`.
+
+## 52. Where best times are kept
+
+**Date / Task:** 2027-01-01, v1.3 launcher and overlay polish.
+
+**Question:** Where do best times go, and what if the file is broken?
+
+**Chosen Answer & Reasoning:** In `%LOCALAPPDATA%\LithiumRR\splits.json`, next to the game folder. A clean reinstall deletes the game folder but keeps this file.
+
+- It holds the activity, the time in milliseconds, and the date. It has no names and no account details.
+- Each change is written to a temporary file first and then swapped in, so a crash cannot leave half a file.
+- A missing or broken file is no problem for the game. Good entries are still used. Before a broken file is replaced, it is copied to `splits.json.bad`.
+
+**Rejected Alternative:** The add-on's settings file. BepInEx rewrites it, and a reinstall deletes it.
+
+**How to Revert / Tune:** `src/LithiumGameplay.Core/PersonalBests.cs`. Deleting `splits.json` resets all best times.
+
+## 53. When a run ends if the player leaves
+
+**Date / Task:** 2027-01-01, v1.3 test in the real game.
+
+**Question:** At which moment does the timer stop when a player leaves a quest?
+
+**Chosen Answer & Reasoning:** When the game shows its empty loading scene. In a real run through Golden Trophy, the timer only stopped once the Rec Center had loaded, 4.9 seconds after the player left. A time saved with F11 after leaving was therefore too long.
+
+- The overlay remembers the time at the first empty scene. It uses that time if the next room is not part of the quest.
+- If the next room is part of the same quest, the run goes on and the loading screen counts.
+- About 2 seconds of fade-out still count, because the quest scene stays active until the screen is black and the game has disconnected.
+- F11 in the loading screen also uses the time from before it. F9 and F10 still do exactly what they say.
+- The loading screen at the start still counts, about 4.5 seconds on the test computer, because the timer starts as soon as the quest scene is there.
+
+**Rejected Alternative:** Stopping the clock in the loading scene and starting it again in the next room. The time on the screen would then jump inside a quest.
+
+**How to Revert / Tune:** `StopWhereLeft` in `src/LithiumGameplay.Core/SpeedrunTimer.cs`.

@@ -19,7 +19,7 @@ internal sealed class GameplayFeed
             UseCookies = false,
             AutomaticDecompression = DecompressionMethods.None
         });
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("LithiumGameplay/1.2.0");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("LithiumGameplay/1.3.0");
         _client = new GameplayConfigClient(http, server);
     }
 

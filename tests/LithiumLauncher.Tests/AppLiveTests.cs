@@ -30,8 +30,10 @@ public sealed class AppLiveTests(HeadlessApp app)
         Assert.Equal("Read more", live.NewsLabel);
         live.OpenNewsCommand.Execute(null);
         Assert.Equal($"{Server}/www/leaderboards", harness.Shell.Opened?.ToString());
-        live.CreateAccountCommand.Execute(null);
-        Assert.Equal($"{Server}/register", harness.Shell.Opened?.ToString());
+        live.OpenRoomsCommand.Execute(null);
+        Assert.Equal($"{Server}/rooms", harness.Shell.Opened?.ToString());
+        live.OpenLeaderboardsCommand.Execute(null);
+        Assert.Equal($"{Server}/leaderboards", harness.Shell.Opened?.ToString());
         live.OpenTermsCommand.Execute(null);
         Assert.Equal($"{Server}/www/terms", harness.Shell.Opened?.ToString());
         live.OpenPrivacyCommand.Execute(null);
@@ -96,7 +98,12 @@ public sealed class AppLiveTests(HeadlessApp app)
         var live = harness.Main.Play.Live;
 
         live.CreateAccountCommand.Execute(null);
+        harness.Main.Account.OpenBrowserCommand.Execute(null);
         Assert.Equal($"{Other}/register", harness.Shell.Opened?.ToString());
+        live.OpenRoomsCommand.Execute(null);
+        Assert.Equal($"{Other}/rooms", harness.Shell.Opened?.ToString());
+        live.OpenLeaderboardsCommand.Execute(null);
+        Assert.Equal($"{Other}/leaderboards", harness.Shell.Opened?.ToString());
         live.OpenNewsCommand.Execute(null);
         Assert.Equal($"{Other}/news", harness.Shell.Opened?.ToString());
     });

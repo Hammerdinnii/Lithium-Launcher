@@ -5,6 +5,7 @@ The open-source Windows launcher for LithiumRR, a community server for Rec Room 
 - Downloads the game from Steam with **your own Steam account**. No game files are stored here or inside the launcher.
 - Checks every added component against a fixed SHA-256 before using it. If one does not match, setup stops.
 - Shows server status, the player count, and the Weekly Challenge.
+- Makes your LithiumRR account with just a username and a password. No email is needed.
 - Makes a support `.zip` for Discord with your personal details removed.
 
 ## Download and play
@@ -65,11 +66,17 @@ They prove the file is the one GitHub built from the code you can read here. The
 
 **Your Steam sign-in.** Your password and Steam Guard code go straight to [DepotDownloader](https://github.com/SteamRE/DepotDownloader), the open-source tool that downloads the game. The launcher never saves or logs them. DepotDownloader itself writes your account name and a sign-in token to a file for a moment. The launcher overwrites and deletes that file right away, and checks again the next time it starts.
 
+**Your LithiumRR account.** **Create account** on the Play page makes an account on the LithiumRR server. It is separate from your Steam account. Your password goes only to that server, over HTTPS. The launcher never saves or logs it. Afterwards you get eight recovery codes, once. They are the only way back in if you forget your password. They stay hidden until you click **Show Codes**, and you can copy them or click **Save Backup .txt** without showing them. Keep that file private.
+
+The game starts with the account that belongs to your Steam account. To use your new one, click **Switch Account** in the game, then **+**. Enter your username and password, and click **Play**. Keep **Remember password** on if you do not want to type it every time.
+
 **Support bundles.** The export removes your Windows user name, PC name, folder paths, Rec Room and Steam names, Steam IDs and tickets, sign-in tokens, Photon keys, the server address, email addresses, and IP addresses. To remove your Steam names, the launcher asks Windows which names the Steam app used last. It does not save them. Nothing is uploaded. You choose who gets the file.
 
 **Starting over.** **Reset / Clean Reinstall** on Repair & Details deletes the game folder and installs it again. It asks first and shows the exact folder. It only deletes a folder that the launcher itself created. If you chose your own folder and it also holds something else, such as another game, the launcher names it and deletes nothing. Mods and other files you put inside the game's own folders are deleted.
 
 **Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off. For your own colors and gradients, open the watch and go to **Settings > Misc**.
+
+**Speedrun timer.** From version 1.3.0, the F8 overlay starts its timer by itself when you enter a quest or the Stunt Runner course, and stops it when you leave. Press F11 when you finish to save your time, and F11 again to take it back. Your best time is shown next to the timer as `PB`. F6 switches the automatic timer on or off. The times are only on your PC, in `%LOCALAPPDATA%\LithiumRR\splits.json`.
 
 **Updates.** When a new launcher is out, the Play page shows **Update Now**. The launcher downloads the new version from this repository's release page, compares its SHA-256 with `SHA256SUMS.txt`, replaces itself, and opens again. Your settings and the game stay as they are. If something goes wrong, your old version comes back. Close Rec Room first. Version 1.1.2 and older only have a link, so install version 1.2.0 or newer by hand once.
 
@@ -90,7 +97,7 @@ Keep these out of Git. Leave [`manifests/server-defaults.json`](manifests/server
 
 The release workflow builds them into the launcher. This keeps them out of the repository, but not out of the `.exe`: anyone who has the launcher can read them, as with any game client. Never add a Railway token, a database password, or a Photon secret key. Only `LITHIUM_SERVER_URL` is needed when your server answers `/launcher/config.json`, because the launcher gets the Photon App IDs from there. [`docs/launcher-config.md`](docs/launcher-config.md) describes that answer and which value wins. The same answer can carry an announcement and the newest launcher version.
 
-The server must also answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show.
+The server must also answer the two addresses in [`docs/status-api.md`](docs/status-api.md) for the status, player count, and Weekly Challenge to show. [`docs/register-api.md`](docs/register-api.md) describes the address for new accounts. Without it, the launcher opens the sign-up page in the browser.
 
 ### Test while the repository is private
 

@@ -6,7 +6,7 @@ using LithiumLauncher.Core.Configuration;
 
 namespace LithiumLauncher.App.ViewModels;
 
-public sealed partial class LiveViewModel(AppServices services, IShell shell) : ObservableObject
+public sealed partial class LiveViewModel(AppServices services, IShell shell, Action createAccount) : ObservableObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsVisible), nameof(Title), nameof(Summary), nameof(HasSummary), nameof(Status), nameof(HasStatus), nameof(NewsLabel))]
@@ -43,7 +43,13 @@ public sealed partial class LiveViewModel(AppServices services, IShell shell) : 
     private void OpenNews() => Open(MoreInfo, "news");
 
     [RelayCommand]
-    private void CreateAccount() => Open(null, "register");
+    private void CreateAccount() => createAccount();
+
+    [RelayCommand]
+    private void OpenRooms() => Open(null, "rooms");
+
+    [RelayCommand]
+    private void OpenLeaderboards() => Open(null, "leaderboards");
 
     [RelayCommand]
     private void OpenTerms() => Open(null, "www/terms");

@@ -108,8 +108,31 @@ There is a second reason. In Rec Room, one player's game hosts the match for eve
 | Current room | Unity `PlayerPrefs`: `RL_LastLoadedRoomId`, `RL_LastLoadedRoomName` |
 | Has a room been loaded in this session? | `RL_LastRoomLoadStartTime` changes with every load. The room values stay saved after the game closes, so the add-on ignores them until this value changes |
 | Server address | `BepInEx/config/net.rec.plugin.cfg`, `RecNet NameServer Host` |
+| Current scene | Unity `SceneManager.GetActiveScene()`: its number in every frame, and its name when the number changes |
 
 It only reads these values. The overlay is drawn with Unity's `OnGUI` and never touches the game's own menus.
+
+## Scene names
+
+Room names such as `^GoldenTrophy` are not scene names. These come from the game's own room table, `AGRoomRuntimeConfig` in `resources.assets`:
+
+| Scene | Activity |
+| --- | --- |
+| `dormroom2`, `reccenter` | Dorm Room, Rec Center |
+| `Quest_additive`, then `Quest_Foyer`, `Quest_Armory`, `Quest_Hallway1` to `5`, and others | Golden Trophy |
+| `Quest_Goblin2_…` | Crimson Cauldron |
+| `Quest_Scifi_…` | Rise of Jumbotron |
+| `Quest_Pirate1_…` | Isle of Lost Skulls |
+| `Quest_Dracula1_…` | Crescendo of the Blood Moon |
+| `StuntRunner_Lobby` | The Stunt Runner lobby |
+| `StuntRunner_additive`, `StuntRunner_Course1` to `6` | The Stunt Runner course |
+| `StuntRunner_Baseroom` | The empty Stunt Runner base room |
+| `eventroom`, `Basement` | The Lounge, Maker Room |
+| `empty`, `main_root` | Loading, no room |
+
+The scenes that end in `_additive` are loaded first. `src/LithiumGameplay.Core/GamePlaces.cs` has the full list.
+
+The game itself does not use F6. It names F11 only in a sample from the Oculus library.
 
 ## Repeat this for another build
 

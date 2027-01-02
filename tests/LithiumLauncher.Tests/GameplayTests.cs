@@ -35,7 +35,7 @@ public sealed class GameplayTests
 
     private const string Address = "https://play.lithium.test/lithium/gameplay/config";
 
-    private static readonly HudKeys Keys = new("F8", "F9", "F10", "F7");
+    private static readonly HudKeys Keys = new("F8", "F9", "F10", "F7", "F6", "F11");
 
     private readonly StubHttpHandler _http = new();
     private TimeSpan _now = TimeSpan.FromHours(5);
@@ -338,7 +338,7 @@ public sealed class GameplayTests
     {
         var config = new GameplayConfig { Headline = new NewsPost(headline, null, null) };
 
-        var lines = HudContent.Build(config, null, Timer(), Keys, hasMenuTheme: true).Where(line => line.Tone == HudTone.Normal).ToArray();
+        var lines = HudContent.Build(config, null, Speedrun(Timer()), Keys, hasMenuTheme: true).Where(line => line.Tone == HudTone.Normal).ToArray();
 
         Assert.Equal(rows, lines.Length);
         Assert.All(lines, line => Assert.InRange(line.Text.Length, 1, 46));
@@ -350,7 +350,7 @@ public sealed class GameplayTests
         const string description = "Equal teams, a fixed clock and a rating on the line.";
         var config = new GameplayConfig { Mutators = [new Mutator("ranked-paintball", "Ranked Paintball", description, 10, null, MutatorKind.Ranked, true, new Dictionary<string, MutatorParameter>())] };
 
-        var lines = HudContent.Build(config, CurrentRoom.Create("10", "Paintball"), Timer(), Keys, hasMenuTheme: true);
+        var lines = HudContent.Build(config, CurrentRoom.Create("10", "Paintball"), Speedrun(Timer()), Keys, hasMenuTheme: true);
 
         Assert.Contains(new HudLine(description, HudTone.Muted), lines);
     }
@@ -395,14 +395,17 @@ public sealed class GameplayTests
     [InlineData(false, "Menu theme: off   (F7 or click here)")]
     public void OverlayHasASwitchForDarkMenus(bool isOn, string expected)
     {
-        var line = Assert.Single(HudContent.Build(null, null, Timer(), Keys, isOn), line => line.Tone == HudTone.Switch);
+        var line = Assert.Single(HudContent.Build(null, null, Speedrun(Timer()), Keys, isOn), line => line.Action == HudAction.MenuTheme);
         Assert.Equal(expected, line.Text);
+        Assert.Equal(HudTone.Switch, line.Tone);
     }
 
     private static string Hud(GameplayConfig? config, CurrentRoom? room, MatchTimer timer) =>
-        string.Join('\n', HudContent.Build(config, room, timer, Keys, hasMenuTheme: true).Select(line => line.Text));
+        string.Join('\n', HudContent.Build(config, room, Speedrun(timer), Keys, hasMenuTheme: true).Select(line => line.Text));
 
     private MatchTimer Timer() => new(() => _now);
+
+    private static SpeedrunTimer Speedrun(MatchTimer timer) => new(timer, new PersonalBests(null), isOn: true);
 
     private GameplayConfigClient Client() => new(_http.CreateClient(), new Uri("https://play.lithium.test/"), TimeSpan.FromMilliseconds(300));
 }

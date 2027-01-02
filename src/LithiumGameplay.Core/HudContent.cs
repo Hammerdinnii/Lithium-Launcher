@@ -10,9 +10,16 @@ public enum HudTone
     Switch
 }
 
-public sealed record HudLine(string Text, HudTone Tone = HudTone.Normal);
+public enum HudAction
+{
+    None,
+    MenuTheme,
+    AutoTimer
+}
 
-public sealed record HudKeys(string Toggle, string Timer, string Reset, string Theme);
+public sealed record HudLine(string Text, HudTone Tone = HudTone.Normal, HudAction Action = HudAction.None);
+
+public sealed record HudKeys(string Toggle, string Timer, string Reset, string Theme, string AutoTimer, string Finish);
 
 public static class HudContent
 {
@@ -22,7 +29,7 @@ public static class HudContent
 
     public const string ExtremeNote = "Shown for information. This add-on does not change enemies.";
 
-    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, MatchTimer timer, HudKeys keys, bool hasMenuTheme)
+    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, SpeedrunTimer speedrun, HudKeys keys, bool hasMenuTheme)
     {
         var lines = new List<HudLine> { new("LithiumRR", HudTone.Heading) };
         if (config is null)
@@ -35,8 +42,10 @@ public static class HudContent
             AddRoom(lines, config, room);
         }
 
-        AddTimer(lines, config, room, timer);
-        lines.Add(new HudLine($"Menu theme: {(hasMenuTheme ? "on" : "off")}   ({keys.Theme} or click here)", HudTone.Switch));
+        AddTimer(lines, config, room, speedrun.Clock);
+        AddSpeedrun(lines, speedrun, keys);
+        lines.Add(new HudLine($"Auto speedrun timer: {(speedrun.IsOn ? "on" : "off")}   ({keys.AutoTimer} or click here)", HudTone.Switch, HudAction.AutoTimer));
+        lines.Add(new HudLine($"Menu theme: {(hasMenuTheme ? "on" : "off")}   ({keys.Theme} or click here)", HudTone.Switch, HudAction.MenuTheme));
         lines.Add(new HudLine($"{keys.Timer} start or stop   {keys.Reset} reset   {keys.Toggle} hide", HudTone.Muted));
         return lines;
     }
@@ -114,6 +123,38 @@ public static class HudContent
             Add(lines, $"Ranked room: {ranked.ModeTitle}", HudTone.Accent);
         }
     }
+
+    private static void AddSpeedrun(List<HudLine> lines, SpeedrunTimer speedrun, HudKeys keys)
+    {
+        if (speedrun.Activity is not { } activity)
+        {
+            if (speedrun.Place is { } place)
+            {
+                Add(lines, $"Scene: {place.Title}", HudTone.Muted);
+            }
+
+            return;
+        }
+
+        lines.Add(new HudLine($"PB: {(speedrun.Best is { } best ? GameText.LongClock(best) : "none yet")}   {activity.Title}", HudTone.Accent));
+        if (speedrun.Result is { } result)
+        {
+            Add(lines, $"{Describe(result)} {keys.Finish} again to undo.", HudTone.Muted);
+        }
+        else if (speedrun.CanFinish)
+        {
+            Add(lines, $"{keys.Finish} finish the run and save your time", HudTone.Muted);
+        }
+    }
+
+    private static string Describe(RunResult result) => result switch
+    {
+        { IsBest: false, Previous: { } best } => $"{GameText.LongClock(result.Time - best)} behind your best.",
+        { IsBest: false } => "This time does not count.",
+        { IsSaved: false } => "New best, but it could not be saved to the file.",
+        { Previous: { } best } => $"New best! {GameText.LongClock(best - result.Time)} faster.",
+        _ => "Your first time is saved."
+    };
 
     private static void AddTimer(List<HudLine> lines, GameplayConfig? config, CurrentRoom? room, MatchTimer timer)
     {

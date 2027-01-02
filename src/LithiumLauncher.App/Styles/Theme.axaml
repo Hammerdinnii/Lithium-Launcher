@@ -68,6 +68,10 @@
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{StaticResource Muted}" />
   </Style>
+  <Style Selector="TextBlock.small">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="LineHeight" Value="19" />
+  </Style>
   <Style Selector="TextBlock.warn">
     <Setter Property="Foreground" Value="{StaticResource Warn}" />
   </Style>
