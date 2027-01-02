@@ -76,7 +76,9 @@ The game starts with the account that belongs to your Steam account. To use your
 
 **Add-ons.** The LithiumRR server can offer small add-ons for the game. The launcher installs one only when its SHA-256 matches the server's list, and checks it again before every launch. An add-on is code that runs inside the game, so you trust the server owner with it. Turn off **Use optional LithiumRR add-ons** under Settings if you do not want them. The first one, `LithiumGameplay`, shows an overlay when you press F8. It also gives the flat 2D menus dark colors. F7 switches them on or off. For your own colors and gradients, open the watch and go to **Settings > Misc**. After you sign in to the game, the add-on asks the LithiumRR server whether your account belongs to a moderator or an admin. It uses your game login for that, over HTTPS, and never saves or logs it.
 
-**Speedrun timer.** From version 1.3.0, the F8 overlay starts its timer by itself when you enter a quest or the Stunt Runner course, and stops it when you leave. Press F11 when you finish to save your time, and F11 again to take it back. Your best time is shown next to the timer as `PB`. F6 switches the automatic timer on or off. The times are only on your PC, in `%LOCALAPPDATA%\LithiumRR\splits.json`.
+**Speedrun timer.** From version 1.3.0, the F8 overlay starts its timer by itself when you enter a quest or the Stunt Runner course, and stops it when you leave. Press F11 when you finish to save your time, and F11 again to take it back. Your best time is shown next to the timer as `PB`. F6 switches the automatic timer on or off. Your best times are on your PC, in `%LOCALAPPDATA%\LithiumRR\splits.json`.
+
+**Speedrun ranks.** When you save a time with F11, the add-on also sends it to the LithiumRR server, where it can appear on the public leaderboards with your username. It sends the activity, the time, the squad size, when the run started and ended, and the version of the add-on. It waits 8 seconds first, so pressing F11 again in that time sends nothing. Only runs that the automatic timer counted from start to finish are sent. **Settings > Misc > My Speedrun Ranks** in the watch shows your places. To keep your times on your PC, turn F6 off and start the timer yourself with F9.
 
 **Updates.** When a new launcher is out, the Play page shows **Update Now**. The launcher downloads the new version from this repository's release page, compares its SHA-256 with `SHA256SUMS.txt`, replaces itself, and opens again. Your settings and the game stay as they are. If something goes wrong, your old version comes back. Close Rec Room first. Version 1.1.2 and older only have a link, so install version 1.2.0 or newer by hand once.
 
@@ -150,7 +152,7 @@ A version with a suffix, such as `v0.2.0-beta.1`, is marked as a pre-release. Pu
 
 ### Offer a game add-on
 
-1. Raise the version in `LithiumGameplay.csproj`, `Plugin.cs`, and `ServerHttp.cs`, so that it matches the release and the server's list.
+1. Raise the version in `LithiumGameplay.csproj` and `ServerHttp.cs`, so that it matches the release and the server's list.
 2. On a PC with the game installed and started once, run `dotnet build src/LithiumGameplay -c Release`. The result is `src/LithiumGameplay/bin/Release/net6.0/LithiumGameplay.dll`.
 3. Upload that file to a draft release before you push its tag, as described above.
 4. Get its SHA-256 with `Get-FileHash` and add an entry to `LAUNCHER_PLUGINS` on the server. [`docs/launcher-config.md`](docs/launcher-config.md#add-ons) lists the fields.

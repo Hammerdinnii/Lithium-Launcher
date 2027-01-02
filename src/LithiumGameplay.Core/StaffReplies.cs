@@ -28,6 +28,8 @@ public sealed record StaffServerStatus
     public IReadOnlyList<SpotlightChoice> Activities { get; init; } = Array.Empty<SpotlightChoice>();
 }
 
+public sealed record HeldScores(int Total);
+
 internal static class StaffReplies
 {
     private const int MaxName = 64;
@@ -102,6 +104,8 @@ internal static class StaffReplies
     public static IReadOnlyList<StaffItem>? ReadItems(JsonElement root) => FindList(root, "items", "results") is { } list
         ? ReadList(list, item => ReadId(item) is { } id ? new StaffItem(id.Text, ReadFirst(item, MaxTitle, "name", "friendlyName", "displayName", "title") ?? GameText.Clean(id.Text, MaxTitle) ?? "Unnamed item", id.IsNumber) : null)
         : null;
+
+    public static HeldScores? ReadHeldScores(JsonElement root) => ReadCount(root, "total") is { } total ? new HeldScores(total) : null;
 
     public static string? ReadMessage(JsonElement? root) => ReadText(root, "message", MaxMessage);
 

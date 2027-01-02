@@ -69,11 +69,11 @@ public sealed class FeatureRegistryTests
     }
 
     [Fact]
-    public void PlayersSeeOnlyTheThreePublicFeatures()
+    public void PlayersSeeOnlyThePublicFeatures()
     {
         var player = new StaffSessionState();
 
-        Assert.Equal(new[] { UiTheme, LiveOverlay, LithiumFeatureRegistry.SpeedrunTimer }, Standard.Features.Select(feature => feature.Id).Where(id => Standard.IsFeatureVisible(id, player)).Order());
+        Assert.Equal(new[] { LithiumFeatureRegistry.SpeedrunRanks, UiTheme, LiveOverlay, LithiumFeatureRegistry.SpeedrunTimer }, Standard.Features.Select(feature => feature.Id).Where(id => Standard.IsFeatureVisible(id, player)).Order());
     }
 
     [Fact]
@@ -81,9 +81,18 @@ public sealed class FeatureRegistryTests
     {
         var mod = StateOf(StaffRole.Mod);
 
-        Assert.All(new[] { AdminPanel, AdminStatus, GrantTokens, GrantItem, ResetDailyCap, SetSpotlight, ClearOwnScores, BanPlayer, ToggleSignUps, DevDiagnostics }, id => Assert.False(Standard.IsFeatureVisible(id, mod)));
+        Assert.All(new[] { AdminPanel, AdminStatus, GrantTokens, GrantItem, ResetDailyCap, SetSpotlight, ClearOwnScores, BanPlayer, ToggleSignUps, DevDiagnostics, CountHeldScores }, id => Assert.False(Standard.IsFeatureVisible(id, mod)));
         Assert.All(new[] { ModPanel, ModStatus, FindPlayers, WarnPlayer, TempBanPlayer, UnlistRoom, ClearScore }, id => Assert.True(Standard.IsFeatureVisible(id, mod)));
-        Assert.All(Standard.Features, feature => Assert.True(Standard.IsFeatureVisible(feature.Id, StateOf(StaffRole.Admin))));
+        Assert.All(Standard.Features, feature => Assert.True(Standard.IsFeatureVisible(feature.Id, StateOf(StaffRole.Admin, CountHeldScores))));
+    }
+
+    [Fact]
+    public void TheQuarantineCountNeedsAnAdminAndAServerThatHasIt()
+    {
+        Assert.False(Standard.IsFeatureVisible(CountHeldScores, StateOf(StaffRole.Player, CountHeldScores)));
+        Assert.False(Standard.IsFeatureVisible(CountHeldScores, StateOf(StaffRole.Mod, CountHeldScores)));
+        Assert.False(Standard.IsFeatureVisible(CountHeldScores, StateOf(StaffRole.Admin)));
+        Assert.True(Standard.IsFeatureVisible(CountHeldScores, StateOf(StaffRole.Admin, CountHeldScores)));
     }
 
     private static StaffSessionState StateOf(StaffRole role, params string[] capabilities)

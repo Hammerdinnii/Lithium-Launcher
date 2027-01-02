@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace LithiumGameplay;
 
-[BepInPlugin(Id, "LithiumGameplay", "1.4.0")]
+[BepInPlugin(Id, "LithiumGameplay", ServerHttp.ClientVersion)]
 [BepInDependency("net.rec.plugin", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BasePlugin
 {
@@ -22,10 +22,12 @@ public sealed class Plugin : BasePlugin
             var settings = new HudSettings(Config);
             var server = FindServer();
             var feed = server is null ? null : StartFeed(server);
-            Hud.Connect(settings, () => feed?.Current, Log);
+            var world = new GameWorld();
+            var runs = StartSpeedrunRanks(server, world);
+            Hud.Connect(settings, () => feed?.Current, world, runs, Log);
             AddComponent<Hud>();
             StartMenuTheme(settings);
-            StartStaffMenu(server);
+            StartStaffMenu(server, world);
             Log.LogInfo($"Ready. Press {settings.ToggleKey} in the game to show the overlay.");
         }
         catch (Exception exception)
@@ -49,7 +51,29 @@ public sealed class Plugin : BasePlugin
         }
     }
 
-    private void StartStaffMenu(Uri? server)
+    private SpeedrunDesk? StartSpeedrunRanks(Uri? server, GameWorld world)
+    {
+        if (server is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var clock = Stopwatch.StartNew();
+            var desk = new SpeedrunDesk(new SpeedrunLeaderboardClient(ServerHttp.CreateClient(), server), world, () => clock.Elapsed);
+            SpeedrunMenu.Connect(desk, Log);
+            AddComponent<SpeedrunMenu>();
+            return desk;
+        }
+        catch (Exception exception)
+        {
+            Log.LogDebug($"The speedrun ranks are off: {exception.Message}");
+            return null;
+        }
+    }
+
+    private void StartStaffMenu(Uri? server, GameWorld world)
     {
         if (server is null)
         {
@@ -59,7 +83,7 @@ public sealed class Plugin : BasePlugin
         try
         {
             var clock = Stopwatch.StartNew();
-            StaffMenu.Connect(new StaffDesk(new LithiumStaffClient(ServerHttp.CreateClient(), server), new GameWorld(), () => clock.Elapsed), Log);
+            StaffMenu.Connect(new StaffDesk(new LithiumStaffClient(ServerHttp.CreateClient(), server), world, () => clock.Elapsed), Log);
             AddComponent<StaffMenu>();
         }
         catch (Exception exception)

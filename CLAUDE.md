@@ -21,8 +21,8 @@ Read `README.md` for the folders, `PROGRESS.md` for open items, and `DECISIONS.m
 
 Decide who may use a new feature before writing it. `Hammerdinnii/LithiumRR` has the same policy for the server.
 
-- **`FeatureAudience.Public`:** purely local, cosmetic or read-only player features, such as Dark Mode, custom themes and the
-  local speedrun timer.
+- **`FeatureAudience.Public`:** purely local, cosmetic or read-only player features, such as Dark Mode, custom themes, the
+  speedrun timer and the player's own speedrun ranks.
 - **`FeatureAudience.Mod`:** player and room safety tools only. Never the economy, item grants or server settings.
 - **`FeatureAudience.Admin`:** dev tools that change the server, economy and item testing, permanent bans, emergency server
   switches, debug overlays, and everything that is unfinished.
@@ -33,4 +33,5 @@ Decide who may use a new feature before writing it. `Hammerdinnii/LithiumRR` has
   hotkeys, no log lines.
 
 Every section in **Watch > Settings > Misc** and every overlay tool is registered in
-`src/LithiumGameplay.Core/LithiumFeatureRegistry.cs`. `docs/staff-api.md` describes the requests and the answers.
+`src/LithiumGameplay.Core/LithiumFeatureRegistry.cs`. `docs/staff-api.md` and
+`docs/speedrun-api.md` describe the requests and the answers.

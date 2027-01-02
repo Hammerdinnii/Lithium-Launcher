@@ -67,6 +67,7 @@ The add-on asks once after each login, and staff every 5 minutes again. **Everyt
 | `POST /lithium/admin/rewards/reset-daily-cap` | `{ "targetUsername"? }` |
 | `POST /lithium/admin/spotlight/set` | `{ "activity" }`, the key of the activity, such as `golden-trophy` |
 | `POST /lithium/admin/leaderboards/clear-self` | `{ "roomId"?, "statChannel"? }`. The panel always sends the current room |
+| `GET /lithium/admin/leaderboards/quarantine?limit=1` | |
 | `POST /lithium/admin/players/ban` | `{ "targetUsername", "reason" }` |
 | `POST /lithium/admin/players/unban` | `{ "targetUsername" }` |
 | `POST /lithium/admin/signups/toggle` | `{ "paused" }` |
@@ -105,6 +106,14 @@ The last two are only for admins. An optional list `activities` with `key` and `
 { "items": [{ "itemId": "avatar:hat-1", "name": "Red Hat" }] }
 ```
 
+**Quarantined scores.** Only the number is used, so the add-on asks for one entry:
+
+```json
+{ "total": 3, "items": [] }
+```
+
+Admins see it as **Quarantined Scores: 3** under **Leaderboard Checks**. Deciding happens on the admin website, not in the game.
+
 **Actions.** Any `2xx` counts as done. An optional `message` is shown in the panel.
 
 **Refusals.** Send `{ "error": "protected_room", "message": "Official rooms cannot be unlisted." }` with a `4xx` status. The `message` is shown in the panel. After `401` all staff tools close, and after `403` the add-on asks for the role again.
@@ -113,7 +122,7 @@ If an action gets no answer within 10 seconds, the panel says that it may or may
 
 ## Capabilities
 
-Each tool is registered in `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs` with its audience and, if wanted, the name of a capability. So far no tool needs one, and the role decides. The server sends one name for each tool, such as `mod.players.warn`. To require one, add its name there:
+Each tool is registered in `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs` with its audience and, if wanted, the name of a capability. Only the number of quarantined scores needs one, `admin.leaderboards.quarantine`, so it stays hidden on a server without that queue. For everything else the role decides. The server sends one name for each tool, such as `mod.players.warn`. To require one, add its name there:
 
 ```csharp
 registry.Register(TempBanPlayer, FeatureAudience.Mod, "mod.players.temp-ban");

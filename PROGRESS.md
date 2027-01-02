@@ -218,8 +218,21 @@ Client v1.4.0 with staff panels in the watch.
 - Tried in the game on the live server with a real admin account. Both panels opened, and the status, the item list, the player search and the diagnostics overlay worked. Nothing was changed on the live server.
 - 1,607 tests.
 
+## Milestone 21
+
+Speedrun leaderboards, on the branch `feat/speedrun-leaderboards-client`. Not released yet.
+
+- The speedrun timer leaves out the black screen at the start and the fade-out at the end.
+- F11 also sends the run to the server, split by activity and squad size. Without the server, everything works as before.
+- **Settings > Misc > My Speedrun Ranks** in the watch shows the player's own places. Admins see the number of quarantined scores.
+- [`docs/speedrun-api.md`](docs/speedrun-api.md) describes the requests. [`LEADERBOARDS_V2_BRIEFING.md`](LEADERBOARDS_V2_BRIEFING.md) has the steps to build, merge and try it.
+- The client code was tried against the real server code over HTTPS on one computer, as a player, a moderator and an admin.
+- The add-on itself was not built and not started, because no PC with the game was at hand.
+- 1,695 tests.
+
 ## Not tested yet
 
+- Everything from Milestone 21 in the game: the new timer signs, sending a run, the ranks in the watch, and the quarantine count.
 - The staff panels in VR, as a real moderator, and the buttons that change something on the live server.
 - The speedrun timer in a quest that is played to the end, and on the Stunt Runner course joined through the server.
 - A sign-up on the live server that makes a real account.

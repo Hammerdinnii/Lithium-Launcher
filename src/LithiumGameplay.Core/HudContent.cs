@@ -29,7 +29,7 @@ public static class HudContent
 
     public const string ExtremeNote = "Shown for information. This add-on does not change enemies.";
 
-    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, SpeedrunTimer speedrun, HudKeys keys, bool hasMenuTheme)
+    public static IReadOnlyList<HudLine> Build(GameplayConfig? config, CurrentRoom? room, SpeedrunTimer speedrun, HudKeys keys, bool hasMenuTheme, string rankLine = "")
     {
         var lines = new List<HudLine> { new("LithiumRR", HudTone.Heading) };
         if (config is null)
@@ -43,7 +43,7 @@ public static class HudContent
         }
 
         AddTimer(lines, config, room, speedrun.Clock);
-        AddSpeedrun(lines, speedrun, keys);
+        AddSpeedrun(lines, speedrun, keys, rankLine);
         lines.Add(new HudLine($"Auto speedrun timer: {(speedrun.IsOn ? "on" : "off")}   ({keys.AutoTimer} or click here)", HudTone.Switch, HudAction.AutoTimer));
         lines.Add(new HudLine($"Menu theme: {(hasMenuTheme ? "on" : "off")}   ({keys.Theme} or click here)", HudTone.Switch, HudAction.MenuTheme));
         lines.Add(new HudLine($"{keys.Timer} start or stop   {keys.Reset} reset   {keys.Toggle} hide", HudTone.Muted));
@@ -124,7 +124,7 @@ public static class HudContent
         }
     }
 
-    private static void AddSpeedrun(List<HudLine> lines, SpeedrunTimer speedrun, HudKeys keys)
+    private static void AddSpeedrun(List<HudLine> lines, SpeedrunTimer speedrun, HudKeys keys, string rankLine)
     {
         if (speedrun.Activity is not { } activity)
         {
@@ -141,9 +141,18 @@ public static class HudContent
         {
             Add(lines, $"{Describe(result)} {keys.Finish} again to undo.", HudTone.Muted);
         }
+        else if (speedrun.IsStarting)
+        {
+            Add(lines, "The time starts when you are in the room.", HudTone.Muted);
+        }
         else if (speedrun.CanFinish)
         {
             Add(lines, $"{keys.Finish} finish the run and save your time", HudTone.Muted);
+        }
+
+        if (rankLine.Length > 0)
+        {
+            Add(lines, rankLine, HudTone.Accent);
         }
     }
 

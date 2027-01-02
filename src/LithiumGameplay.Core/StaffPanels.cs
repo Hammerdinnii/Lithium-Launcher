@@ -1,3 +1,4 @@
+using System.Globalization;
 using static LithiumGameplay.LithiumFeatureRegistry;
 
 namespace LithiumGameplay;
@@ -66,6 +67,9 @@ public static class StaffPanels
             Cycler(SetSpotlight, () => desk.Activity.Title, () => desk.MoveActivity(-1), () => desk.MoveActivity(1)),
             Row(Confirmed(desk, SetSpotlight, SetSpotlight, () => "Apply Spotlight", desk.ApplySpotlight)),
             Row(Confirmed(desk, ClearOwnScores, ClearOwnScores, () => "Clear My Test Leaderboards", desk.ClearMyScores))),
+        Card(desk, "Leaderboard Checks", StaffArea.AdminScores, Row(
+            new StaffControl(CountHeldScores, StaffPart.Value, () => $"Quarantined Scores: {desk.HeldScores?.ToString(CultureInfo.InvariantCulture) ?? "?"}"),
+            Button(CountHeldScores, "Refresh", desk.RefreshHeldScores))),
         Card(desk, "Permanent Ban", StaffArea.AdminBan, PlayerRows(desk, StaffArea.AdminBan, BanPlayer).Append(
             Row(Confirmed(desk, BanPlayer, BanPlayer, () => "Perm Ban", desk.Ban), Confirmed(desk, BanPlayer, StaffDesk.UnbanButton, () => "Unban", desk.Unban))).ToArray()),
         Card(desk, "Emergency & Client", StaffArea.AdminSignUps,

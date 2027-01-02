@@ -10,6 +10,8 @@ namespace LithiumGameplay;
 // Reads the login, the room and the players from the running game. It changes nothing in them.
 internal sealed class GameWorld : IStaffWorld
 {
+    private const string LoadStampName = "RL_LastRoomLoadStartTime";
+
     private static readonly TimeSpan RoomInterval = TimeSpan.FromSeconds(1);
 
     private readonly Stopwatch _sinceCheck = Stopwatch.StartNew();
@@ -47,7 +49,7 @@ internal sealed class GameWorld : IStaffWorld
     public static void ReadRoom(RoomTracker rooms) => rooms.Update(
         PlayerPrefs.GetString("RL_LastLoadedRoomId", ""),
         PlayerPrefs.GetString("RL_LastLoadedRoomName", ""),
-        PlayerPrefs.GetString("RL_LastRoomLoadStartTime", ""));
+        PlayerPrefs.GetString(LoadStampName, ""));
 
     // The game hands out a short-lived copy of its login for every request. Dispose wipes that copy, the same way the game does it.
     public SessionToken? ReadToken()
@@ -87,18 +89,26 @@ internal sealed class GameWorld : IStaffWorld
         }
     }
 
+    public RunSigns ReadSigns()
+    {
+        var (own, stamp) = (AccountId, PlayerPrefs.GetString(LoadStampName, ""));
+        if (own <= 0)
+        {
+            return new RunSigns(false, 0, stamp);
+        }
+
+        var ids = ReadPlayerIds();
+        var isHere = ids.Remove(own);
+        return new RunSigns(isHere, ids.Count + 1, stamp);
+    }
+
     public IReadOnlyList<StaffTarget> FindPlayersHere()
     {
-        var (found, own) = (new List<StaffTarget>(), AccountId);
-        var players = new Il2CppSystem.Collections.Generic.List<Player>(Player.GetAllPlayers(false));
-        for (var index = 0; index < players.Count; index++)
+        var found = new List<StaffTarget>();
+        var ids = ReadPlayerIds();
+        ids.Remove(AccountId);
+        foreach (var id in ids)
         {
-            var player = players[index];
-            if (player == null || player.BFDJCMEJFIH is not (> 0 and var id) || id == own)
-            {
-                continue;
-            }
-
             if (Accounts.PBHJFJIHNMK(id, out var account) && account is not null && StaffTargets.CleanName(account.IFLBINMGADC?.ToString()) is { } name)
             {
                 found.Add(new StaffTarget(name, id));
@@ -106,5 +116,21 @@ internal sealed class GameWorld : IStaffWorld
         }
 
         return found;
+    }
+
+    private static HashSet<int> ReadPlayerIds()
+    {
+        var ids = new HashSet<int>();
+        var players = new Il2CppSystem.Collections.Generic.List<Player>(Player.GetAllPlayers(false));
+        for (var index = 0; index < players.Count; index++)
+        {
+            var player = players[index];
+            if (player != null && player.BFDJCMEJFIH is > 0 and var id)
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids;
     }
 }

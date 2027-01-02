@@ -568,6 +568,8 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 
 **How to Revert / Tune:** `StopWhereLeft` in `src/LithiumGameplay.Core/SpeedrunTimer.cs`.
 
+**Update, 2027-01-02:** Section 59 takes the black screen at the start and the fade-out at the end out of the time.
+
 ## 54. How the add-on knows who is staff
 
 **Date / Task:** 2027-01-02, staff panels in the watch.
@@ -643,3 +645,67 @@ The add-on can see that a player left a quest, but not whether they won. If leav
 **Rejected Alternative:** A hidden setting in the real add-on that changes the role or the server address. Players could find it, and the login could go to a wrong address.
 
 **How to Revert / Tune:** Delete `eng/StaffPreview` and `eng/Show-StaffPanels.ps1`.
+
+## 59. When a run really starts and ends
+
+**Date / Task:** 2027-01-02, speedrun leaderboards.
+
+**Question:** The timer counted about 4.5 seconds of black screen at the start and about 2 seconds of fade-out at the end. How can it leave them out without a patch?
+
+**Chosen Answer & Reasoning:** It watches two things the add-on already read for other reasons.
+
+| Moment | Sign | Without the sign |
+| --- | --- | --- |
+| Start | The own account appears in the game's list of players in the room. The clock then starts again at zero | The time counts from the quest scene, as before |
+| End | `RL_LastRoomLoadStartTime` changes while the quest scene is still active, because the game starts to load the next room | The time ends at the empty loading scene, as before |
+
+| | Before, measured in section 53 | Now, expected | Now, measured |
+| --- | --- | --- | --- |
+| Black screen at the start | About 4.5 seconds too long | At most 0.1 seconds too long | Not yet |
+| Fade-out at the end | About 2 seconds too long | At most 0.2 seconds too long | Not yet |
+
+The signs were tested with made-up times only, because no PC with the game was at hand. The log says after each start and each way out how much was left out, so one run in the game fills in the last column. If a sign behaves differently than expected, the timer falls back to the old behavior:
+
+- The start moves only within the first 30 seconds. A player who is in the list at once loses nothing.
+- The sign at the end counts only if the quest scene is gone within 8 seconds. A load inside the same quest stays part of the run.
+- F9, F10 and F11 always win over both signs.
+- If the list of players cannot be read, one line in the log says so, and the timer goes from scene to scene until the next start of the game.
+
+**Rejected Alternative:** Always taking off 4.5 and 2 seconds. These numbers are from one PC. A faster PC would get times that are too good.
+
+**How to Revert / Tune:** `LongestBlackScreen`, `LongestFadeOut` and `Observe` in `src/LithiumGameplay.Core/SpeedrunTimer.cs`. Without the call of `WatchRun` in `src/LithiumGameplay/Hud.cs`, everything is as it was in section 53.
+
+## 60. Which runs are sent to the server
+
+**Date / Task:** 2027-01-02, speedrun leaderboards.
+
+**Question:** When does a time go to the server, and which times are left out?
+
+**Chosen Answer & Reasoning:** When the player presses F11, as in section 51. This covers quests and the Stunt Runner course. The add-on still cannot see by itself that a quest was won or a course was finished, so it never sends a run on its own.
+
+- It waits 8 seconds, so F11 can be taken back before anything leaves the PC. After that, taking it back only changes the time on the PC, and the overlay says so.
+- Every finished run is sent, not only a new best, because the daily and weekly boards start again at zero.
+- Only a run that the automatic timer counted without a break is sent. A timer started by hand could start late. Stopping it with F9 at the finish line is fine.
+- The category is the most players seen at one moment of the run. Counting only at the end would turn a run with a helper who left early into a solo run.
+- Without an answer it tries again for 8 minutes, in memory only. After a logout or an account switch the waiting times are dropped, so a time never lands on another account.
+- The best time on the PC is saved first and never depends on the server.
+
+**Rejected Alternative:** Sending a run when the player leaves the quest. Giving up after ten minutes would then count as a finished run.
+
+**How to Revert / Tune:** The times are constants at the top of `src/LithiumGameplay.Core/SpeedrunDesk.cs`. [`docs/speedrun-api.md`](docs/speedrun-api.md) has the requests. Without `StartSpeedrunRanks` in `src/LithiumGameplay/Plugin.cs`, nothing is sent and the watch has no ranks.
+
+## 61. Who sees the speedrun ranks and the quarantine
+
+**Date / Task:** 2027-01-02, speedrun leaderboards.
+
+**Question:** Who sees what in the watch?
+
+**Chosen Answer & Reasoning:**
+
+- **My Speedrun Ranks** is for everybody. It only reads the player's own places. It starts closed and asks the server only when it is opened. It uses the controls of the staff panels, sits between the theme and those panels, and has plain ASCII text, because the font of the menus lacks many signs.
+- **Quarantined Scores** is a number in the admin panel. It needs the admin role and the capability `admin.leaderboards.quarantine`. Moderators and players never see it, and the add-on never asks for it on their behalf.
+- Approving and rejecting stay on the admin website. There is room there to see the player, the old score and the reason.
+
+**Rejected Alternative:** Showing players why a time is waiting. That would tell cheaters which check they met.
+
+**How to Revert / Tune:** `src/LithiumGameplay.Core/LithiumFeatureRegistry.cs`, `SpeedrunPanels.cs` and `StaffPanels.cs`.

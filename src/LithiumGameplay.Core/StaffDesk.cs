@@ -4,16 +4,19 @@ using static LithiumGameplay.LithiumFeatureRegistry;
 
 namespace LithiumGameplay;
 
-// What the staff tools need to know about the running game. Everything is read on the game's main thread.
-public interface IStaffWorld
+public interface IGameLogin
 {
     int AccountId { get; }
 
+    SessionToken? ReadToken();
+}
+
+// What the staff tools need to know about the running game. Everything is read on the game's main thread.
+public interface IStaffWorld : IGameLogin
+{
     string Scene { get; }
 
     CurrentRoom? Room { get; }
-
-    SessionToken? ReadToken();
 
     IReadOnlyList<StaffTarget> FindPlayersHere();
 }
@@ -26,6 +29,7 @@ public enum StaffArea
     AdminServer,
     AdminEconomy,
     AdminRewards,
+    AdminScores,
     AdminBan,
     AdminSignUps
 }
@@ -95,6 +99,8 @@ public sealed class StaffDesk
     public TimeSpan? Latency { get; private set; }
 
     public bool? AreSignUpsPaused { get; private set; }
+
+    public int? HeldScores { get; private set; }
 
     public BanLength Length { get; private set; } = BanLength.Choices[0];
 
@@ -170,6 +176,7 @@ public sealed class StaffDesk
         {
             FindPlayersHere(StaffArea.AdminBan, isQuiet: true);
             RefreshAdminStatus();
+            RefreshHeldScores();
         }
     }
 
@@ -186,6 +193,12 @@ public sealed class StaffDesk
         }
 
         return Describe(status, isAdmin: true);
+    });
+
+    public void RefreshHeldScores() => Ask(CountHeldScores, StaffArea.AdminScores, _client.GetHeldScoresAsync, held =>
+    {
+        HeldScores = held.Total;
+        return held.Total == 0 ? "Nothing to check." : "Open Quarantine on the admin website to decide.";
     });
 
     public void MovePlayer(int steps) => Change(() => Targets.Move(steps));
@@ -463,7 +476,7 @@ public sealed class StaffDesk
         _busy.Clear();
         _messages.Clear();
         Targets.Clear();
-        (_waiting, _isChecking, HasDiagnostics, AreSignUpsPaused) = (null, false, false, null);
+        (_waiting, _isChecking, HasDiagnostics, AreSignUpsPaused, HeldScores) = (null, false, false, null, null);
         (_items, _item, _itemOffset, _itemQuery) = (Array.Empty<StaffItem>(), 0, 0, "");
         if (wasStaff)
         {

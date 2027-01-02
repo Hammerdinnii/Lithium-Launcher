@@ -8,6 +8,7 @@ public sealed class LithiumFeatureRegistry
     public const string UiTheme = "misc.ui-theme";
     public const string LiveOverlay = "overlay.live-info";
     public const string SpeedrunTimer = "overlay.speedrun-timer";
+    public const string SpeedrunRanks = "misc.speedrun-ranks";
 
     public const string ModPanel = "misc.mod-panel";
     public const string ModStatus = "mod.status";
@@ -24,6 +25,7 @@ public sealed class LithiumFeatureRegistry
     public const string ResetDailyCap = "admin.rewards.reset-daily-cap";
     public const string SetSpotlight = "admin.spotlight.set";
     public const string ClearOwnScores = "admin.leaderboards.clear-self";
+    public const string CountHeldScores = "admin.leaderboards.quarantine";
     public const string BanPlayer = "admin.players.ban";
     public const string ToggleSignUps = "admin.signups.toggle";
     public const string DevDiagnostics = "overlay.dev-diagnostics";
@@ -61,7 +63,7 @@ public sealed class LithiumFeatureRegistry
     private static LithiumFeatureRegistry CreateStandard()
     {
         var registry = new LithiumFeatureRegistry();
-        foreach (var id in new[] { UiTheme, LiveOverlay, SpeedrunTimer })
+        foreach (var id in new[] { UiTheme, LiveOverlay, SpeedrunTimer, SpeedrunRanks })
         {
             registry.Register(id, FeatureAudience.Public);
         }
@@ -76,6 +78,7 @@ public sealed class LithiumFeatureRegistry
             registry.Register(id);
         }
 
+        registry.Register(CountHeldScores, FeatureAudience.Admin, CountHeldScores);
         return registry;
     }
 }

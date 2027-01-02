@@ -11,6 +11,8 @@ public sealed class StaffDeskTests
     private const string Player = """{ "role": "player", "isMod": false, "isAdmin": false, "capabilities": [] }""";
     private const string Mod = """{ "role": "mod", "isMod": true, "isAdmin": false, "capabilities": ["x"] }""";
     private const string Admin = """{ "role": "admin", "isMod": true, "isAdmin": true, "capabilities": [] }""";
+    private const string AdminWithHeld = """{ "role": "admin", "isMod": true, "isAdmin": true, "capabilities": ["admin.leaderboards.quarantine"] }""";
+    private const string Held = Server + "admin/leaderboards/quarantine?limit=1";
     private const string Status = """{ "onlinePlayers": 3, "totalAccounts": 1200, "spotlight": "Soccer", "signupsPaused": false, "emailConfigured": false }""";
 
     private readonly StubHttpHandler _http = new();
@@ -654,6 +656,59 @@ public sealed class StaffDeskTests
         desk.Targets.Add(new[] { new StaffTarget("bob") });
         desk.TempBan();
         Assert.False(desk.IsWaitingFor(LithiumFeatureRegistry.TempBanPlayer));
+    }
+
+    [Theory]
+    [InlineData(0, "Nothing to check.")]
+    [InlineData(4, "Open Quarantine on the admin website to decide.")]
+    public async Task AdminsSeeHowManyScoresAreHeld(int total, string message)
+    {
+        _http.Json(Held, $$"""{"total":{{total}},"items":[]}""");
+        await BecomeAsync(AdminWithHeld);
+        var panel = StaffPanels.Build(_desk)[1];
+        Assert.Contains("Quarantined Scores: ?", TextsOf(panel));
+
+        panel.Toggle();
+        await UntilAsync(() => !_desk.IsBusy);
+
+        Assert.Contains($"Quarantined Scores: {total}", TextsOf(panel));
+        Assert.Equal(message, panel.Cards.Single(card => card.Title == "Leaderboard Checks").Message());
+        Assert.DoesNotContain(TextsOf(StaffPanels.Build(_desk)[0]), text => text.Contains("Quarantined", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(Player)]
+    [InlineData(Mod)]
+    [InlineData(Admin)]
+    public async Task NobodyElseAsksForTheHeldScores(string role)
+    {
+        _http.Json(Held, """{"total":4,"items":[]}""");
+        _http.Json(Me, role);
+        await LogInAsync(1);
+
+        _desk.ToggleModPanel();
+        _desk.ToggleAdminPanel();
+        _desk.RefreshHeldScores();
+        await UntilAsync(() => !_desk.IsBusy);
+
+        Assert.Null(_desk.HeldScores);
+        Assert.DoesNotContain(Held, _http.Requests);
+        Assert.DoesNotContain(StaffPanels.Build(_desk).SelectMany(TextsOf), text => text.Contains("Quarantined", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TheHeldScoresAreForgottenWithTheLogin()
+    {
+        _http.Json(Held, """{"total":4,"items":[]}""");
+        await BecomeAsync(AdminWithHeld);
+        _desk.ToggleAdminPanel();
+        await UntilAsync(() => !_desk.IsBusy);
+        Assert.Equal(4, _desk.HeldScores);
+
+        _world.AccountId = -1;
+        _desk.Tick();
+
+        Assert.Null(_desk.HeldScores);
     }
 
     [Fact]

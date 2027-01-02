@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using BepInEx.Logging;
 using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
@@ -10,6 +11,8 @@ public sealed class Hud : MonoBehaviour
 {
     private const int MaxFailures = 3;
     private const float RoomInterval = 2f;
+    private const double StartInterval = 0.05;
+    private const double SignInterval = 0.2;
     private const float Width = 360f;
     private const float Margin = 14f;
     private const float RowHeight = 21f;
@@ -25,14 +28,18 @@ public sealed class Hud : MonoBehaviour
     private static HudSettings? _settings;
     private static Func<GameplayConfig?>? _config;
     private static ManualLogSource? _log;
+    private static GameWorld? _world;
+    private static SpeedrunDesk? _runs;
 
     private readonly SpeedrunTimer _speedrun = new(new MatchTimer(() => Time.Elapsed), new PersonalBests(PersonalBests.DefaultPath), isOn: false);
     private readonly RoomTracker _rooms = new();
     private GUIStyle? _style;
     private double _nextRoomCheck;
+    private double _nextSigns;
     private int _scene;
     private bool _isVisible;
     private bool _ignoresScenes;
+    private bool _ignoresSigns;
     private int _failures;
 
     public Hud(IntPtr pointer)
@@ -40,9 +47,9 @@ public sealed class Hud : MonoBehaviour
     {
     }
 
-    internal static void Connect(HudSettings settings, Func<GameplayConfig?> config, ManualLogSource log)
+    internal static void Connect(HudSettings settings, Func<GameplayConfig?> config, GameWorld world, SpeedrunDesk? runs, ManualLogSource log)
     {
-        (_settings, _config, _log) = (settings, config, log);
+        (_settings, _config, _world, _runs, _log) = (settings, config, world, runs, log);
     }
 
     public void Awake() => Guard(() =>
@@ -55,6 +62,7 @@ public sealed class Hud : MonoBehaviour
     public void Update() => Guard(() =>
     {
         FollowScene();
+        WatchRun();
         if (Input.GetKeyDown(_settings!.ToggleKey))
         {
             _isVisible = !_isVisible;
@@ -63,11 +71,13 @@ public sealed class Hud : MonoBehaviour
         if (Input.GetKeyDown(_settings.TimerKey))
         {
             _speedrun.StartOrStop();
+            _runs?.HideLine();
         }
 
         if (Input.GetKeyDown(_settings.ResetKey))
         {
             _speedrun.Reset();
+            _runs?.HideLine();
         }
 
         if (Input.GetKeyDown(_settings.AutoTimerKey))
@@ -77,9 +87,7 @@ public sealed class Hud : MonoBehaviour
 
         if (Input.GetKeyDown(_settings.FinishKey) && _speedrun.CanFinish)
         {
-            _log!.LogInfo(_speedrun.FinishOrUndo() is { } result
-                ? $"Speedrun finished: {result.Activity.Title}, {GameText.LongClock(result.Time)}, {(result.IsSaved ? "saved as the new best" : result.IsBest ? "a new best that could not be saved" : "not a new best")}."
-                : "The last speedrun result was taken back.");
+            FinishOrUndo();
         }
 
         if (_isVisible && Time.Elapsed.TotalSeconds >= _nextRoomCheck)
@@ -114,7 +122,12 @@ public sealed class Hud : MonoBehaviour
                 var name = scene.name;
                 if (_speedrun.EnterScene(name, _scene))
                 {
-                    _log!.LogInfo($"Scene: {_speedrun.Place!.Title} ({name}){(_speedrun.Place.IsTimed && _speedrun.IsOn ? ", speedrun timer started" : "")}.");
+                    _log!.LogInfo($"Scene: {_speedrun.Place!.Title} ({name}){DescribeTimer()}.");
+                }
+
+                if (_speedrun.Place?.IsTimed == true && _speedrun.Result is null)
+                {
+                    _runs?.HideLine();
                 }
             }
         }
@@ -122,6 +135,60 @@ public sealed class Hud : MonoBehaviour
         {
             _ignoresScenes = true;
             _log?.LogWarning($"The auto speedrun timer is off until the next start, because the current scene could not be read: {exception.Message}");
+        }
+    }
+
+    [HideFromIl2Cpp]
+    private string DescribeTimer() => _speedrun switch
+    {
+        { IsOn: false } => "",
+        { Place.IsTimed: true } => ", speedrun timer started",
+        { Activity: not null, FadeOut: { Ticks: > 0 } fadeOut } => string.Create(CultureInfo.InvariantCulture, $", {fadeOut.TotalSeconds:0.0} s of fade-out not counted"),
+        _ => ""
+    };
+
+    [HideFromIl2Cpp]
+    private void WatchRun()
+    {
+        var now = Time.Elapsed.TotalSeconds;
+        if (_ignoresSigns || now < _nextSigns || _speedrun.Place?.IsTimed != true)
+        {
+            return;
+        }
+
+        var wasStarting = _speedrun.IsStarting;
+        _nextSigns = now + (wasStarting ? StartInterval : SignInterval);
+        try
+        {
+            _speedrun.Observe(_world!.ReadSigns());
+        }
+        catch (Exception exception)
+        {
+            _ignoresSigns = true;
+            _log!.LogInfo($"The speedrun timer counts from scene to scene until the next start, and runs are not ranked: {exception.Message}");
+            return;
+        }
+
+        if (wasStarting && !_speedrun.IsStarting)
+        {
+            _log!.LogInfo(_speedrun.BlackScreen is { } black
+                ? string.Create(CultureInfo.InvariantCulture, $"Speedrun start: {black.TotalSeconds:0.0} s of black screen not counted.")
+                : "Speedrun start: the time counts from the scene.");
+        }
+    }
+
+    [HideFromIl2Cpp]
+    private void FinishOrUndo()
+    {
+        if (_speedrun.FinishOrUndo() is { } result)
+        {
+            _runs?.Finish(result);
+            _log!.LogInfo($"Speedrun finished: {result.Activity.Title}, {GameText.LongClock(result.Time)}, {(result.IsSaved ? "saved as the new best" : result.IsBest ? "a new best that could not be saved" : "not a new best")}.");
+        }
+        else
+        {
+            _runs?.TakeBack();
+            _log!.LogInfo("The last speedrun result was taken back.");
         }
     }
 
@@ -140,7 +207,7 @@ public sealed class Hud : MonoBehaviour
             return;
         }
 
-        var lines = HudContent.Build(_config!(), _rooms.Current, _speedrun, _settings!.Names, MenuTheme.IsOn);
+        var lines = HudContent.Build(_config!(), _rooms.Current, _speedrun, _settings!.Names, MenuTheme.IsOn, _runs?.Line ?? "");
         var before = (GUI.matrix, GUI.color);
         try
         {

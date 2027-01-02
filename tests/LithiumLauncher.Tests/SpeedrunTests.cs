@@ -553,6 +553,21 @@ public sealed class SpeedrunTests : IDisposable
         Assert.All(lines, line => Assert.Equal(line.Tone == HudTone.Switch, line.Action != HudAction.None));
     }
 
+    [Fact]
+    public void OverlayShowsTheRankBelowTheResult()
+    {
+        var run = Start();
+        Enter(run, "Quest_additive");
+        Assert.Contains("The time starts when you are in the room.", Hud(run), StringComparison.Ordinal);
+        Pass(90);
+        run.FinishOrUndo();
+
+        var lines = HudContent.Build(null, null, run, Keys, hasMenuTheme: true, "PB Saved! Global #3 (Solo)");
+
+        Assert.Equal(HudTone.Accent, Assert.Single(lines, line => line.Text == "PB Saved! Global #3 (Solo)").Tone);
+        Assert.DoesNotContain("PB Saved!", Hud(run), StringComparison.Ordinal);
+    }
+
     private static string Hud(SpeedrunTimer run) => string.Join('\n', HudContent.Build(null, null, run, Keys, hasMenuTheme: true).Select(line => line.Text));
 
     private SpeedrunTimer Start(bool isOn = true) => new(new MatchTimer(() => _now), new PersonalBests(SplitsPath), isOn);

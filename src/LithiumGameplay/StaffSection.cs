@@ -8,10 +8,11 @@ using Object = UnityEngine.Object;
 
 namespace LithiumGameplay;
 
-// Draws the staff panels on one Settings > Misc page. What belongs into them is decided in StaffPanels.
 internal sealed class StaffSection
 {
-    private const string SectionName = "Lithium Staff Panels";
+    public const string StaffName = "Lithium Staff Panels";
+    public const string SpeedrunName = "Lithium Speedrun Ranks";
+
     private const float CyclerWidth = 280f;
     private const float SearchWidth = 260f;
     private const float InputButtonWidth = 360f;
@@ -35,13 +36,13 @@ internal sealed class StaffSection
 
     public bool IsOn(MiscTemplates page) => ReferenceEquals(page, _templates);
 
-    public static StaffSection Build(MiscTemplates templates, IReadOnlyList<StaffPanel> panels, Action<Action> guard)
+    public static StaffSection Build(string name, MiscTemplates templates, IReadOnlyList<StaffPanel> panels, Action<Action> guard)
     {
-        RemoveOld(templates.Content, SectionName);
+        RemoveOld(templates.Content, name);
         return Assemble(workshop =>
         {
             var root = Column(workshop, RowSpacing);
-            root.name = SectionName;
+            root.name = name;
             var section = new StaffSection(root, templates, guard);
             foreach (var panel in panels)
             {
@@ -49,19 +50,25 @@ internal sealed class StaffSection
             }
 
             root.transform.SetParent(templates.Content, false);
-            var theme = templates.Content.Find(ThemeSection.SectionName);
-            root.transform.SetSiblingIndex(theme == null ? 0 : theme.GetSiblingIndex() + 1);
+            root.transform.SetSiblingIndex(PlaceOf(name, templates.Content));
             section.Refresh();
             return section;
         });
     }
 
-    public static void RemoveFrom(MiscTemplates page)
+    public static void RemoveFrom(MiscTemplates page, string name)
     {
-        if (page.IsAlive && page.Content.Find(SectionName) is { } root && root != null)
+        if (page.IsAlive && page.Content.Find(name) is { } root && root != null)
         {
             Object.Destroy(root.gameObject);
         }
+    }
+
+    private static int PlaceOf(string name, Transform content)
+    {
+        var above = name == StaffName ? content.Find(SpeedrunName) : null;
+        above = above == null ? content.Find(ThemeSection.SectionName) : above;
+        return above == null ? 0 : above.GetSiblingIndex() + 1;
     }
 
     // Labels that were copied from the game get their old text back whenever the page is shown again.

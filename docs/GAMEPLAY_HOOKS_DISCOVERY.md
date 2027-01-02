@@ -107,6 +107,9 @@ There is a second reason. In Rec Room, one player's game hosts the match for eve
 | --- | --- |
 | Current room | Unity `PlayerPrefs`: `RL_LastLoadedRoomId`, `RL_LastLoadedRoomName` |
 | Has a room been loaded in this session? | `RL_LastRoomLoadStartTime` changes with every load. The room values stay saved after the game closes, so the add-on ignores them until this value changes |
+| When does a run really start? | The own account is in `Player.GetAllPlayers`, asked every 0.05 seconds while the timer waits for it, for at most 30 seconds |
+| When does the way out begin? | `RL_LastRoomLoadStartTime` changes while the quest scene is still active, asked every 0.2 seconds |
+| How many players took part? | The most account numbers in `Player.GetAllPlayers` at one moment of the run |
 | Server address | `BepInEx/config/net.rec.plugin.cfg`, `RecNet NameServer Host` |
 | Current scene | Unity `SceneManager.GetActiveScene()`: its number in every frame, and its name when the number changes |
 
@@ -151,7 +154,7 @@ The staff panels need to know which account is playing and who else is in the ro
 | `DFDECAEJBIO.IFLBINMGADC` | `RecNet.Runtime` | Username of an account |
 | `NOFHIODEAHA.LPEEPHBCCMM` | `RecNet.Runtime` | Whether there is a login. It can stay true after a logout |
 | `NOFHIODEAHA.PCBILGBKEEG` | `RecNet.Runtime` | Makes a short-lived copy of the login: `EKJCBGGAFCG` has the text as UTF-8, `ODCOGNPDKPM` its length. `Dispose` wipes the copy and must be called exactly once |
-| `Player.GetAllPlayers` | `Assembly-CSharp` | Everybody in the room. The game's own moderation page uses it too |
+| `Player.GetAllPlayers` | `Assembly-CSharp` | Everybody in the room. The game's own moderation page uses it too. The speedrun timer counts players with it |
 | `Player.BFDJCMEJFIH` | `Assembly-CSharp` | Account number of a player |
 
 The buffer with the login can be longer than the login itself, so the length must be used.

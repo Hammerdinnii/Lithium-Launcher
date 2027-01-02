@@ -43,7 +43,7 @@ internal sealed class MadeUpServer : HttpMessageHandler
         var (isMod, isAdmin) = (_role is "mod" or "admin", _role is "admin");
         if (path == "staff/me")
         {
-            return Answer(HttpStatusCode.OK, $$"""{ "role": "{{_role}}", "isMod": {{Json(isMod)}}, "isAdmin": {{Json(isAdmin)}}, "capabilities": [] }""");
+            return Answer(HttpStatusCode.OK, $$"""{ "role": "{{_role}}", "isMod": {{Json(isMod)}}, "isAdmin": {{Json(isAdmin)}}, "capabilities": [{{(isAdmin ? "\"admin.leaderboards.quarantine\"" : "")}}] }""");
         }
 
         if (path.StartsWith("admin/", StringComparison.Ordinal) ? !isAdmin : !isMod)
@@ -60,6 +60,8 @@ internal sealed class MadeUpServer : HttpMessageHandler
             case "admin/items/quick-list":
                 var offset = request.RequestUri.Query.Contains("offset=20", StringComparison.Ordinal) ? 20 : 0;
                 return Answer(HttpStatusCode.OK, $$"""{ "items": [{{string.Join(", ", Enumerable.Range(offset + 1, offset == 0 ? 20 : 5).Select(number => $$"""{ "itemId": "preview-{{number}}", "name": "Preview Item {{number}}" }"""))}}] }""");
+            case "admin/leaderboards/quarantine":
+                return Answer(HttpStatusCode.OK, """{ "total": 3, "items": [] }""");
             case "mod/rooms/unlist":
                 return Answer(HttpStatusCode.Forbidden, """{ "error": "protected_room", "message": "Official rooms cannot be unlisted." }""");
             case "admin/signups/toggle":

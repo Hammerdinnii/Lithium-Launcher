@@ -14,10 +14,9 @@ public sealed class StaffMenu : MonoBehaviour
     private static StaffDesk? _desk;
     private static ManualLogSource? _log;
 
-    private readonly List<StaffSection> _sections = new();
+    private readonly PanelSections _sections = new(StaffSection.StaffName);
     private DevOverlay? _overlay;
     private int _shownAccess;
-    private int _shownVersion;
     private int _failures;
 
     public StaffMenu(IntPtr pointer)
@@ -52,34 +51,13 @@ public sealed class StaffMenu : MonoBehaviour
         }
 
         ShowOverlay(desk.HasDiagnostics);
-        ShowSections(desk);
-    }
-
-    [HideFromIl2Cpp]
-    private void ShowSections(StaffDesk desk)
-    {
-        _sections.RemoveAll(section => !section.IsAlive);
-        foreach (var page in MenuTheme.Pages)
-        {
-            if (page.IsAlive && !_sections.Exists(section => section.IsOn(page)))
-            {
-                _sections.Add(StaffSection.Build(page, StaffPanels.Build(desk), Guard));
-            }
-        }
-
-        var isNews = _shownVersion != desk.Version;
-        _shownVersion = desk.Version;
-        foreach (var section in _sections)
-        {
-            section.RefreshIf(isNews);
-        }
+        _sections.Show(() => StaffPanels.Build(desk), desk.Version, Guard);
     }
 
     [HideFromIl2Cpp]
     private void RemoveSections()
     {
-        _sections.Clear();
-        MenuTheme.Pages.ForEach(StaffSection.RemoveFrom);
+        _sections.Remove();
         ShowOverlay(false);
     }
 
